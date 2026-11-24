@@ -29,3 +29,10 @@ Il primo comando è **solo diagnostico**; il secondo importa gli ZIP e i PDF loc
 **Stato al 14 novembre 2026, dopo acquisizione incrementale:** sei nuove comunicazioni pubbliche esportate dalla UI ufficiale e importate (566 elementi locali, ultimo 12 novembre); nessuna novità nella sezione aziende. SQLite integro e import idempotente. Il controllo riguarda i nuovi messaggi dopo il 27 ottobre; l’export storico resta incompleto. Keepalive caricato dall’utente e verificato live: osservato il clic automatico `clickInboxInPage` sulla tab autenticata. Nessun servizio/download automatico e-Boks verificato.
 
 Eseguire i test mirati con `python3 -m unittest discover -s tests -v` e `node tests/test_keepalive.js`. Ogni modificazione di estensioni deployate richiede validazione e aggiornamento esplicito, senza alterare il profilo Chrome durante MitID.
+
+## Controlli locali su Fedora
+
+Dal worktree di lavoro, `mv-workflow plan` indica i controlli pertinenti alle
+modifiche. `mv-workflow check --select test_full` esegue il controllo completo
+e restituisce SHA, comando ed exit code. Il comando diretto equivalente è
+`sh scripts/test-local.sh`.

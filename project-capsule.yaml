@@ -1,0 +1,51 @@
+schema_version: c2.project-capsule.v1
+identity: {project_id: 114, slug: eboks-scraper, repository_id: R0117}
+scope:
+  purpose: Validare gli script di archivio e le estensioni e-Boks con fixture locali.
+  boundaries: [Usare fixture per i test e lasciare la Inbox autenticata alla procedura operativa.]
+repository:
+  canonical_workdir: /home/daniele/projects/eboks-scraper-repo
+  branch_policy: Eseguire i controlli Fedora in un worktree isolato e pubblicare con Git nativo.
+architecture:
+  summary: Script Python per inventario e archivio più estensioni Chrome per keepalive e ispezione.
+  entrypoints: [scripts/verify_runtime.py, scripts/manage_export.py, extension]
+  important_paths: [scripts, extension, tests, docs/WORKFLOW.md]
+dependencies:
+  - {name: Python 3 e Node.js, purpose: Controlli locali e fixture di test.}
+data:
+  schema: L'archivio e l'indice reali risiedono fuori dal checkout.
+  migrations: Le verifiche locali usano fixture e directory temporanee.
+runtime:
+  services: []
+  timers: []
+  containers: []
+devices: []
+commands:
+  setup: {not_applicable: Usare le dipendenze Fedora già disponibili.}
+  build: {not_applicable: Il controllo locale copre il sorgente.}
+  test_targeted: {argv: [python3, -B, -m, unittest, discover, -s, tests, -q], cwd: .}
+  test_full: {argv: &full [sh, scripts/test-local.sh], cwd: .}
+  lint: {not_applicable: La suite locale copre la verifica del sorgente richiesta.}
+  deploy_install: {not_applicable: Seguire la procedura operativa del progetto.}
+  smoke: {not_applicable: La verifica del runtime usa la procedura operativa del progetto.}
+  verify:
+    fast: {argv: [python3, /home/daniele/projects/codex-roadmap/tools/project_capsule.py, --repo, ., --mode, FAST], cwd: .}
+    full: {argv: [python3, /home/daniele/projects/codex-roadmap/tools/project_capsule.py, --repo, ., --mode, FULL], cwd: .}
+safety:
+  invariants: [Usare fixture per i test e lasciare la Inbox autenticata alla procedura operativa.]
+  risky_operations: [Accesso alla Inbox privata e scritture nell'archivio.]
+  recovery: [Conservare i dati e consultare il runbook prima di cambiare il runtime.]
+acceptance: [L'entrypoint Fedora termina con codice zero sulle fixture locali.]
+references:
+  megavault: /home/daniele/MegaVault/megavault.sqlite
+  c2: /home/daniele/projects/codex-roadmap/roadmap.sqlite
+freshness:
+  reviewed_commit: ee553aa6baadbeb7c7045f12d3cd3ce227270938
+  watch_paths: [scripts/verify_runtime.py, scripts/manage_export.py, extension, tests]
+artifacts:
+  repository_guide: README.md
+  validation: scripts/test-local.sh
+validation_hooks:
+  - {id: local-fixtures, argv: *full, cwd: ., safe: true}
+change_verification:
+  - {paths: ['scripts/**', 'extension/**', 'tests/**', 'project-capsule.yaml'], commands: [test_full]}

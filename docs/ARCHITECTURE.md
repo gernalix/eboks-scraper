@@ -1,6 +1,6 @@
 # Architettura e-Boks: sorgenti, deploy e dati
 
-Aggiornato da verifiche dirette su Fedora, 14 novembre 2026. **Non confondere codice esistente, installazione, acquisizione completa e sincronizzazione online.**
+Aggiornato dopo la migrazione della posta del 2 dicembre 2026. I dettagli sul keepalive del 14 novembre sono uno storico di deployment.
 
 ## Verifica successiva del 14 novembre 2026, ore 09:30 Copenhagen
 
@@ -19,9 +19,9 @@ Inbox Keepalive è stato caricato dall’utente nel Chrome corrente dal percorso
 | Importazione ZIP/PDF → SQLite | `scripts/import_archive.py` | Eseguire dal repository canonico | Versionato; locale, idempotente |
 | Preflight copertura | `scripts/check_coverage.py` | Eseguire dal repository canonico | Versionato; **non** certifica l'inbox online |
 | Mappa runtime | `scripts/verify_runtime.py` | Eseguire dal repository canonico | Read-only; rileva componenti mancanti e drift, non autenticazione |
-| Originali | **Mai in Git** | `~/Documents/e-Boks/full-export-2026-09-22/posta-pubblica/batch-*/` e `posta-aziende/batch-*/` | Export storico parziale |
+| Originali | **Mai in Git** | Tabella `document_payloads` in `eboks.sqlite` | BLOB associati ai documenti tramite SHA‑256 |
 | Stato incrementale | **Mai in Git** | `.../progress.json` | File presente; flag `complete=false` in entrambe le sezioni alla verifica |
-| Indice personale | **Mai in Git** | `.../eboks.sqlite` | 566 elementi, 559 con testo estratto, integrità `ok`; ultimo documento 12/11/2026 |
+| Archivio personale | **Mai in Git** | `.../eboks.sqlite` | `messages`, `message_documents`, `documents`, `document_payloads`, `documents_fts` |
 | Ultimo report tecnico della probe | **Mai in Git** | `.../.eboks-ondemand-probe/report.json` | Report 14/11/2026 ore 08:23: solo controlli UI; nessun testo delle lettere |
 
 I percorsi deployed esistono separatamente **perché Chrome carica la sua estensione da quel percorso** e lo stato degli export risiede fuori dal repository. Il repository contiene una copia sorgente riproducibile, **non** una seconda istanza del database o un altro scheduler. `verify_runtime.py` controlla per SHA-256 che i file deployati corrispondano alle versioni Git; dopo modifiche deliberate, aggiornare i deployment soltanto dopo validazione e senza modificare il profilo Chrome in esecuzione.
@@ -34,29 +34,10 @@ Altri percorsi storici, **non canonici**: `~/projects/eboks-scraper/` (vecchia c
 
 **Inbox Keepalive**: unico responsabile del mantenimento sessione. `chrome.alarms` fa clic **ogni minuto** sul link «La mia panoramica» quando quella pagina è già aperta in `www.e-boks.dk/privat/`. Sulle altre origini e-Boks supportate il timer agisce nelle schede già aperte sulla Posta in arrivo. Salta selezioni attive, dialoghi visibili ed editing. Nella casella Digital Post, `session-prompt.js` osserva la comparsa dell’avviso ufficiale di sessione in scadenza e conferma con «OK». Non richiede Native Messaging, non esegue login MitID e non è una garanzia anti-logout (il server può scadere la sessione indipendentemente). **Test Node PASS_LOCAL; installazione in Chrome e clic automatico verificati il 14 novembre 2026**. Per ripristinare un’installazione mancante, caricare la directory unpacked canonica da `chrome://extensions`, senza riavviare il browser né alterare il profilo direttamente; poi verificare un clic del timer. Il tool browser può rifiutare le pagine interne Chrome: in quel caso il caricamento richiede l’utente, senza aggirare il limite con input desktop sintetico. Il keepalive non scarica o legge comunicazioni.
 
-## Interfaccia ufficiale di download
+## Archivio SQLite e browser
 
-Il percorso storico passava da `Di più`; il 14 novembre è stato verificato su sei messaggi il comando diretto:
+`messages` usa `(section, message_id)` come chiave, con metadati di ricezione e riassunto. `message_documents` assegna un ordine agli originali, cominciando dal corpo. `documents` conserva provenienza e testo. `document_payloads` conserva i byte dei file, condivisi se l'hash coincide. Il nome di uno ZIP è una traccia di provenienza per i membri. L'import elimina il contenitore di transito su richiesta dopo il readback di tutti i membri.
 
-`Posta in arrivo` → selezione dei messaggi → `Salva una copia locale` (`Gem en lokal kopi`) → `Salva tutto` → conferma `OK` del salvataggio sul computer.
+`sync_mail.py scan` usa la scheda già autenticata di OpenCode Browse per leggere la posta pubblica e aziendale. `plan` applica la stessa riconciliazione a un inventario UI già raccolto. `import` scrive gli originali e il loro collegamento dopo la verifica del lotto. Vedere [WORKFLOW.md](WORKFLOW.md) per formati, stati e comandi di verifica.
 
-La pagina del 14 novembre mostrava 15 righe e il pulsante `Mostra altro`. **Non assumere che select-all copra l’intera inbox.** Nel batch corrente sono state selezionate soltanto le sei righe nuove tramite ID e sono stati acquisiti sei PDF più un indice nello ZIP. Un messaggio può produrre più file: ricontrollare sempre UI, allegati e contenuto dell’export, senza riselezionare firme già processate.
-
-## Comando di ingresso unico per ogni nuova richiesta
-
-Dal checkout canonico:
-
-```sh
-python3 scripts/verify_runtime.py
-python3 scripts/check_coverage.py --since 2026-10-14 --through 2026-11-14
-```
-
-Poi **ispezionare la casella online autentica** in entrambe le sezioni. Per i dettagli di download, import, SQL e gestione degli errori seguire [WORKFLOW.md](WORKFLOW.md). `runtime_inventory=LOCAL_OK` non significa che la casella sia sincronizzata.
-
-## Limiti residui dopo l’acquisizione del 14 novembre 2026
-
-Le sei comunicazioni nuove sono state acquisite e lette; entrambe le Inbox sono state confrontate con il confine incrementale del 27 ottobre. Questo controllo non completa l’export storico e non prova l’assenza di messaggi ricevuti dopo l’ultima verifica. Il file `report.json` della probe, generato alle 08:23 da una pagina senza checkbox pertinenti, **non certifica export né lettura lettere**. La nuova acquisizione è provata da ZIP, firme, import e controllo della UI, non dal report della probe.
-
-## Vincoli di sicurezza e conservazione
-
-Non leggere cookie, token, storage del browser o endpoint privati; non iniettare script in fase di login, redirect MitID o bootstrap e-Boks. Solo UI ufficiale già autenticata; stop su CAPTCHA/rate-limit/sessione scaduta. Non modificare o pubblicare originali, ZIP, PDF, database, `progress.json` o `report.json` nel repository pubblico. Non confondere il numero di righe SQLite con il numero dei messaggi (allegati multipli).
+Cookie, token, endpoint privati e dati personali restano fuori dal workflow Git. Gli export, SQLite e le ricevute private restano su Fedora. Le estensioni installate mantengono le rispettive funzioni di keepalive e diagnostica.

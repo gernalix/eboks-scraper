@@ -1,99 +1,50 @@
-# Flusso e-Boks: acquisizione, SQLite, ricerca degli appuntamenti
+# Acquisizione e verifica della posta e-Boks
 
-**Inizio obbligatorio per ogni nuova richiesta:** [ARCHITECTURE.md](ARCHITECTURE.md) descrive repository canonico, estensioni Chrome già create, deployment, host nativo e archivio. Evitare di ricostruire il progetto da zero. Sul checkout Git canonico eseguire:
+[ARCHITECTURE.md](ARCHITECTURE.md) descrive i componenti installati su Fedora. Usare la scheda Chrome già autenticata e i comandi ufficiali della UI. MitID si svolge nel browser. In Git entrano soltanto codice, documentazione e fixture sintetiche.
+
+In Digital Post, `Inbox Keepalive` conferma con «OK» l’avviso ufficiale di sessione in scadenza. Dopo un ricaricamento dell’estensione, aggiornare le schede Digital Post aperte per attivare il controllo.
+
+## Ripresa dell’esportazione
+
+Da un checkout del progetto, con la scheda e-Boks già concessa a OpenCode Browse:
 
 ```sh
-python3 scripts/verify_runtime.py
+python3 scripts/sync_mail.py scan --tab ID_SCHEDA
 ```
 
-`runtime_inventory=LOCAL_OK` conferma solo file installati e indice locale: **non prova** di avere scaricato i nuovi messaggi.
+Il comando legge le due inbox in ordine di ricezione e confronta ogni ID con `eboks.sqlite`. La finestra predefinita è di sei mesi di calendario in `Europe/Copenhagen`. Usare `--since YYYY-MM-DD` per un intervallo più ampio. Sono coperti i messaggi nella Posta in arrivo. Se l'utente usa cartelle personalizzate o vuole includere altre cartelle, inventariarle separatamente e incorporarle nel confronto. Per il controllo del 2 dicembre sono stati verificati anche i due cestini.
 
-## Fonti e confini
+L’ID pubblico si legge dalla riga. L’ID aziendale viene dall’anteprima «Gem en lokal kopi» e identifica il primo originale di ciascun messaggio. La posizione del checkbox aziendale serve soltanto per selezionare la riga corrente. La scansione dell’anteprima non avvia il download. Quando Chrome blocca la navigazione o la sessione è scaduta, la scansione termina senza convertire l’errore in una lista vuota.
 
-- **Fonte primaria:** i messaggi autenticati di e-Boks / Digital Post (posta pubblica e posta da aziende), inclusi gli allegati. L'autenticazione MitID resta manuale; non riusare cookie, token, API interne o estensioni che iniettano codice durante il login.
-- **Originali locali:** `$HOME/Documents/e-Boks/full-export-2026-09-22/posta-*/batch-*/` (ZIP/PDF). Non cancellare o modificare gli originali.
-- **Stato dell'export:** `.../progress.json` registra firme, batch e ultimo controllo, **non** è la prova che tutto sia stato scaricato. `complete=false` significa export incompleto.
-- **Indice derivato:** `.../eboks.sqlite` (tabella `documents`, indice `documents_fts` FTS5). Contiene testo personale: **mai committarlo su GitHub**. Il repository pubblico contiene solo codice e documentazione.
-- **Limite corrente:** l'estensione `e-Boks On-Demand UI Probe` è presente e registrata in Chrome, ma **ispeziona solo i controlli UI su click**, non scarica né legge le lettere. Il downloader automatico originariamente previsto non risulta installato/verificato. Nessun servizio periodico e-Boks di sincronizzazione risulta operativo. L'ulteriore estensione `Inbox Keepalive` non effettua scraping.
+L’output indica `section`, `id`, `received_date` e `state`, ordinati per data di ricezione decrescente e, a parità di data, per sezione e ID. Esportare tutte e sole le righe `export` nell'ordine indicato. Un PDF assente o con hash non valido rimette il messaggio in coda. La sola data dell'ultimo import non è un confine sufficiente. Gli stati `extract` e `summarize` indicano lavoro locale su originali già presenti. Un secondo avvio con lo stesso inventario e tutti gli originali integri non propone altri download.
 
-## Flusso corretto per una richiesta come «quali appuntamenti ho oggi?»
+Se l'inventario è già stato rilevato dalla UI, `python3 scripts/sync_mail.py plan INVENTARIO.json` usa lo stesso confronto. Ogni oggetto JSON contiene `section` (`posta-pubblica` o `posta-aziende`), `id`, `received_date` in ISO, `sender`, `subject` e `folder`. Usare solo file di transito privati e rimuoverli appena terminata l'acquisizione.
 
-1. Verificare data locale `Europe/Copenhagen` e finestra delle **mail ricevute** (per default, ultimo mese). Non cercare indiscriminatamente messaggi vecchi di anni.
-2. Aprire l'inbox e-Boks con sessione già autenticata. Verificare **entrambe** le sezioni (posta pubblica e posta da aziende), anche gli ultimi messaggi che non figurano nell'archivio. Identificare per ogni messaggio la data, l'ID o firma, il mittente, l'oggetto e gli allegati. **Non** assumere che la data massima del database sia quella della casella online. Il badge dei non letti **non** è il numero totale di comunicazioni.
+## Import degli originali
 
-   **Keepalive:** verificare che `Inbox Keepalive` sia installato dal percorso canonico e lasciare la scheda autenticata su «La mia panoramica» in `www.e-boks.dk/privat/` o sulla Posta in arrivo in Digital Post. Il timer salta selezioni, dialoghi visibili ed editing. Nella casella Digital Post, `Inbox Keepalive` preme «OK» nell’avviso ufficiale di sessione in scadenza. Dopo il ricaricamento dell’estensione, aggiornare le schede Digital Post già aperte per attivare il controllo. La prova live del 14 novembre non garantisce durata illimitata della sessione server.
-
-   **Probe opzionale, solo diagnostica:** se occorre ispezionare i controlli, attivare *e-Boks On-Demand UI Probe* dalla tab pubblica completamente renderizzata. Il `report.json` in `~/Documents/ChatGPT/Chrome/.eboks-ondemand-probe/` contiene solo metadati UI; `checkbox_count=0` da un’altra pagina non significa inbox vuota. La probe non è necessaria per il download tramite browser automation e non mantiene viva la sessione. Non caricare la vecchia probe persistente che interferiva con il post-login.
-3. Scaricare tramite gli **strumenti ufficiali della UI** soltanto i nuovi messaggi, senza salti. Il 14 novembre è stato verificato su sei messaggi: **seleziona righe → Salva una copia locale/Gem en lokal kopi → Salva tutto → OK** sulla conferma del download da area protetta. In versioni precedenti il comando era sotto `Di più`. Verificare lo stato della UI dopo ogni passaggio: l’attesa del download prima di rispondere alla conferma può restare sospesa. La pagina mostrava 15 righe e `Mostra altro`; select-all non prova di coprire tutta l’inbox. Non riselezionare firme già registrate. Gestire paginazione e più allegati; usare ZIP/PDF originali. Deduplicare tramite ID e archivio, non soltanto data e oggetto. Le notifiche Gmail di Digital Post non sostituiscono il contenuto.
-4. Raccogliere il batch con lo script versionato `scripts/manage_export.py` (copia deployata a fianco di `progress.json`). Eseguire `python3 scripts/manage_export.py snapshot` **prima** dei download, poi `python3 scripts/manage_export.py collect --section posta-pubblica --batch N --signatures '["firma-stabile-1","firma-stabile-2"]' --files 'nome1.zip'` usando solo firme *reali* e nomi *esatti* di file appena scaricati (sostituire sezione/batch/nomi secondo il caso). Per salvare più PDF aggiungere tutti i nomi dopo `--files`. Il collector vieta download preesistenti, ZIP corrotti e batch già registrati; segnala `crdownload_timeout` quando un download non è completo. **Non** usare `complete` salvo esaurimento della paginazione per entrambe le sezioni, verificato dalla UI. Non avanzare `progress.json` se il download non è confermato. Non mischiare altri download di Chrome. Se la UI non consente download, segnalare **INCOMPLETO**, non dichiarare assenza di appuntamenti.
-5. Importare subito i nuovi ZIP e mantenere il database persistente aggiornato, con un solo comando:
+1. Selezionare per ID soltanto i messaggi `export` e controllare mittenti, oggetti e allegati nella finestra «Salva una copia locale». In Digital Post usare l’azione diretta o il menu «Di più». In posta aziendale usare «Di più». La UI può limitare il lotto in funzione del numero totale di file. Suddividerlo e verificare ogni selezione.
+2. Confermare il salvataggio e identificare il file effettivamente creato dalla UI. Chrome può aprire «Salva» se è attiva la richiesta della destinazione per ogni download. Un export multiplo può consegnare uno ZIP con PDF, HTML, testo e altri allegati. Conservare il formato nativo della lettera.
+3. Per l’import, aggiungere `files` al manifesto: per ogni messaggio, i nomi esatti delle voci nell’ordine dell’anteprima e dell’export, con il corpo al primo posto. Se il collegamento è ambiguo, esportare il singolo messaggio. In Digital Post il nome ZIP può basarsi su UTC e differire di un giorno dalla data mostrata in casella. Comandare l'import del solo file identificato:
 
    ```sh
-   python3 scripts/import_archive.py \
-     --root "$HOME/Documents/e-Boks/full-export-2026-09-22"
+   python3 scripts/sync_mail.py import LOTTO.json PERCORSO_DOWNLOAD --remove-download
    ```
 
-   È **idempotente**: gli ZIP originali sono immutabili; la coppia `source_zip + entry_name` identifica ogni elemento; i checksum rilevano modifiche. Sono importati **sia i membri degli ZIP sia i PDF singoli salvati direttamente nella directory `batch-*/`** (non le copie estratte in `documenti/`). PDF tramite `pdftotext`, HTML/TXT in testo; ciò che non è estraibile resta marcato `extracted=0`. SQLite conserva data dal nome del file, provenienza, testo e SHA-256. Il numero di record è il numero di *file*, non necessariamente il numero di messaggi. Nessun OCR automatico. Controllare `integrity=ok`.
-5bis. Eseguire il **controllo di copertura** prima di qualsiasi risposta negativa:
-
-   ```sh
-   python3 scripts/check_coverage.py --since 2026-10-11 --through 2026-11-11 \
-     --notification-at 2026-11-05T15:00:00+00:00
-   ```
-
-   Passare ogni data/ora di notifica Digital Post pertinente recuperata da Gmail.
-   `coverage_gate=BLOCK` (exit code 2) impedisce di dichiarare l'assenza di
-   appuntamenti: il controllo online è troppo vecchio, alcune notifiche sono
-   successive all'export, mancano documenti in SQLite oppure c'è testo non estratto.
-   `LOCAL_PRECHECK_OK` è **solo una condizione necessaria**: non dimostra che
-   la casella online sia stata letta integralmente né che ogni notifica
-   corrisponda a una specifica lettera archiviata. Verificare la corrispondenza
-   sulla UI ufficiale prima di dichiarare `SINCRONIZZAZIONE_EBOKS_VERIFICATA`.
-
-6. **Solo dopo la sincronizzazione**, interrogare con SQL/FTS5 ogni corpo testuale del mese, non soltanto i nomi file. Cercare la data dell'**appuntamento** nelle varianti danesi, italiane e numeriche (ad esempio `11. november 2026`, `11/11/2026`, `2026-11-11`, `onsdag den 11. november`), comprese date separate da interruzioni di riga o prive dell'anno. Non confondere data del documento, termine amministrativo e giorno dell'incontro.
-7. Aprire per intero **ogni lettera candidata** e controllare conferme, revoche, spostamenti e versioni successive. Un'ultima convocazione prevale su una vecchia solo se lo stesso caso/appuntamento è identificabile. Riportare esclusivamente appuntamenti confermati da e-Boks, con **orario, luogo, mittente, data e documento di origine**; segnalare quelli senza orario o con incertezza.
-8. Fornire il risultato con due stati distinti: `ARCHIVIO_VERIFICATO` e `SINCRONIZZAZIONE_EBOKS_VERIFICATA`. Una ricerca vuota nel solo SQLite non prova che non esistano nuove convocazioni online.
-
-Esempio di selezione dei documenti del mese (la data `received_date` deriva dal prefisso dei nomi ZIP; non va scambiata per una data di appuntamento):
+4. L'import confronta la corrispondenza tra file e messaggi, archivia gli originali come BLOB SHA‑256, estrae il testo e aggiorna FTS5. Con `--remove-download` rilegge SQLite dopo il commit prima di eliminare lo ZIP o il singolo file di transito. `python3 scripts/sync_mail.py extract INVENTARIO.json` riprova eventuali estrazioni usando gli originali nel database. Dipendenze locali: Poppler (`pdftotext`, `pdfinfo`, `pdftoppm`) e Tesseract con `dan` e `eng`. È possibile indicare il binario con `EBOKS_TESSERACT` e le lingue con `EBOKS_OCR_LANG`. Per il runtime utente Fedora, l'import riconosce `~/.local/share/eboks-ocr/usr/`.
+5. Leggere il corpo e gli allegati pertinenti e scrivere un breve riassunto nella colonna `messages.summary`, usando la chiave `(section, message_id)`. Per impegni futuri, distinguere appuntamenti, scadenze e date di ricezione. Verificare revoche e variazioni in tutto il periodo. Confrontare data, ora e luogo con Google Calendar prima di scrivere e rileggere gli eventi modificati.
 
 ```sql
-SELECT received_date, source_zip, entry_name, body
-FROM documents
-WHERE received_date BETWEEN '2026-10-11' AND '2026-11-11'
-ORDER BY received_date DESC, entry_name;
+SELECT m.received_date, m.sender, m.subject, m.summary, d.body, length(p.data) AS original_bytes
+FROM messages AS m
+JOIN message_documents AS md USING (section, message_id)
+JOIN documents AS d ON d.id = md.document_id
+JOIN document_payloads AS p ON p.sha256 = d.sha256
+WHERE md.ordinal = 1
+ORDER BY m.received_date DESC, m.section, m.message_id;
 ```
 
-Si può usare `documents_fts MATCH 'indkaldelse OR samtale OR møde OR tid'` per restringere i candidati, **mai come unico filtro**, perché una convocazione può usare termini differenti. Il controllo finale esamina tutti i documenti del periodo.
+`PRAGMA integrity_check` e il conteggio dei file nel database sono controlli locali. La copertura della casella richiede il confronto con l'inventario appena osservato. `check_coverage.py` usa ancora le ricevute del vecchio export e va interpretato soltanto per quei lotti storici.
 
-## Acquisizione incrementale del 14 novembre 2026, successiva alla ricognizione
+## Migrazione dello storico
 
-- Sei nuovi messaggi pubblici esportati dalla UI ufficiale in batch 93: sei PDF e un file indice, tutti importati; nessun nuovo messaggio aziende (ordine per data decrescente verificato).
-- SQLite: 566 elementi, 559 con testo estratto, ultimo documento 12 novembre; integrità `ok`. Secondo import senza nuove righe.
-- Confrontate le firme dei messaggi nuovi con il confine già archiviato del 27 ottobre. Sincronizzazione incrementale verificata per quel periodo; export storico ancora incompleto, nessun flag `complete` avanzato.
-- Il collector attende soltanto i `.crdownload` corrispondenti ai nomi espliciti richiesti: altri download Chrome non bloccano uno ZIP e-Boks già completo. Test di regressione verifica sia il blocco pertinente sia il download estraneo preservato.
-- Il controllo di copertura su un periodo anteriore al confine incrementale resta correttamente `BLOCK`; non estendere la conclusione all’intero archivio storico.
-- Keepalive caricato dall’utente tramite la UI interna Chrome. Registrazione rilevata e clic automatico del timer osservato sulla Inbox autenticata (stack `clickInboxInPage`, 14 novembre ore 09:30 Copenhagen); osservatore diagnostico one-shot rimosso automaticamente al clic. La tab è lasciata aperta. Questo non garantisce durata illimitata della sessione server.
-
-## Storico: ricognizione precedente del 14 novembre 2026 (superata dall’acquisizione)
-
-- **ARCHIVIO_LOCALE:** `integrity_check=ok`, 559 record, 552 con testo estratto; massimo `received_date=2026-10-27`.
-- **PROBE:** installata e host registrato; `report.json` dell'08:23 mostrava zero checkbox da una pagina non utile a verificare i messaggi. **Non è il keepalive**; la funzione keepalive è implementata nell'estensione separata `Inbox Keepalive`, e non è ancora dimostrato che sia caricata nel Chrome reale.
-- **INBOX ONLINE:** tab autenticata `digitalpost.e-boks.dk/mailbox` visibile; almeno sei comunicazioni successive al documento più recente del database non ancora acquisite. Non registrare mittenti, oggetti o informazioni personali nei docs pubblici.
-- **SINCRONIZZAZIONE_EBOKS_VERIFICATA:** **NO**. Nessun nuovo ZIP scaricato/importato durante questa ricognizione.
-- **AZIONE RESIDUA:** acquisire contenuti originali dei sei messaggi dalla UI ufficiale, oltre a verificare la sezione aziende, importare, fare query su tutti i corpi e riconciliare convocazioni, annullamenti e scadenze. Non dichiarare `nessun appuntamento` sulla base del solo indice locale.
-
-## Storico: stato verificato l’11 novembre 2026
-
-- Archivio locale: ultimo import da ZIP il 3 novembre; l'ultimo documento esportato era del **27 ottobre 2026**.
-- Indice SQLite creato localmente con **559 elementi, 552 con testo estratto** e `PRAGMA integrity_check = ok`.
-- Sono state rilevate **notifiche Digital Post più recenti dell'ultimo archivio**, non ancora riconciliate con gli ZIP. Una ricerca sui soli ZIP è **incompleta**.
-- Non dedurre appuntamenti e-Boks da Google Calendar: è una fonte differente.
-
-## Verifica rapida dell'indice
-
-```sh
-sqlite3 "$HOME/Documents/e-Boks/full-export-2026-09-22/eboks.sqlite" \
-  "PRAGMA integrity_check; SELECT COUNT(*), SUM(extracted) FROM documents;"
-```
-
-Il prossimo miglioramento, se richiesto, è un downloader incrementale e-Boks **basato esclusivamente sulla UI ufficiale**, con verifica di completezza; non introdurre un secondo scheduler, nuove credenziali o scritture sul profilo browser.
+`import_archive.py` importa e verifica i contenuti dei vecchi `posta-*/batch-*/`. `link-legacy` associa ID e file dopo la verifica delle ricevute, dell’ordine e degli allegati. I file storici possono essere rimossi dopo il confronto integrale degli hash con i BLOB letti dal database. `manage_export.py` e `progress.json` sono riferimenti del vecchio procedimento. Le ricevute non provano che tutto sia stato esportato. Un conteggio di `documents` conta file e allegati, mentre `messages` conta le singole lettere.

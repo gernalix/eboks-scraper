@@ -9,6 +9,7 @@ import sqlite3
 COMPONENTS = {
     "ui_probe_manifest": ("extension/ui-probe/manifest.json", "Documents/ChatGPT/Chrome/.eboks-ondemand-probe/manifest.json"),
     "ui_probe_worker": ("extension/ui-probe/worker.js", "Documents/ChatGPT/Chrome/.eboks-ondemand-probe/worker.js"),
+    "ui_probe_session_prompt": ("extension/ui-probe/session-prompt.js", "Documents/ChatGPT/Chrome/.eboks-ondemand-probe/session-prompt.js"),
     "ui_probe_native_host": ("extension/ui-probe/native_host.py", "Documents/ChatGPT/Chrome/.eboks-ondemand-probe/native_host.py"),
     "keepalive_manifest": ("extension/inbox-keepalive/manifest.json", "projects/eboks-scraper-repo/extension/inbox-keepalive/manifest.json"),
     "keepalive_worker": ("extension/inbox-keepalive/worker.js", "projects/eboks-scraper-repo/extension/inbox-keepalive/worker.js"),

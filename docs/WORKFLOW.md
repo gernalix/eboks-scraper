@@ -48,3 +48,12 @@ ORDER BY m.received_date DESC, m.section, m.message_id;
 ## Migrazione dello storico
 
 `import_archive.py` importa e verifica i contenuti dei vecchi `posta-*/batch-*/`. `link-legacy` associa ID e file dopo la verifica delle ricevute, dell’ordine e degli allegati. I file storici possono essere rimossi dopo il confronto integrale degli hash con i BLOB letti dal database. `manage_export.py` e `progress.json` sono riferimenti del vecchio procedimento. Le ricevute non provano che tutto sia stato esportato. Un conteggio di `documents` conta file e allegati, mentre `messages` conta le singole lettere.
+
+## Procedura per agenti
+
+1. **Prepara.** Apri `AGENTS.md` e `project-capsule.yaml` nella radice; verifica con `git status --short --branch` e `git rev-parse HEAD` quale sorgente stai leggendo.
+2. **Esegui.** Prima della sincronizzazione usa la scheda e-Boks già autenticata e conta gli ID stabili visibili. Su una copia confronta i corrispondenti record e allegati SQLite. Riprendi dagli ID mancanti e verifica che due esecuzioni sulla stessa fixture producano gli stessi record e gli stessi originali. Controlla copertura della posta e keepalive separatamente.
+3. **Valida.** Per una modifica esegui `mv-workflow plan --base origin/<ramo-canonico>` e `mv-workflow check --mapped --base origin/<ramo-canonico>` da quel worktree. Sostituisci `<ramo-canonico>` con il ramo indicato dal progetto. Se il piano segnala un percorso senza verifica, esegui il controllo pertinente definito nella capsula e registra il motivo della scelta. Per una regressione generale usa `mv-workflow check --select test_full`.
+4. **Registra.** Registra SHA, comando, exit code e prova osservata. Usa `PASS_LOCAL` per i controlli riusciti su Fedora. Riporta a parte il riscontro operativo eventualmente richiesto e il punto esatto da cui riprendere in caso di blocco.
+
+Riferimenti locali: [`README.md`](../README.md), [`docs/ARCHITECTURE.md`](ARCHITECTURE.md).

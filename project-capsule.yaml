@@ -44,7 +44,7 @@ references:
   megavault: /home/daniele/MegaVault/megavault.sqlite
   c2: /home/daniele/projects/codex-roadmap/roadmap.sqlite
 freshness:
-  reviewed_commit: 6f06e50d1e1fc283069f16816bc28dbcc258d8ae
+  reviewed_commit: 9781f3975421f3a0706c7d46b54f4d3ebbc220df
   watch_paths: [scripts, extension, tests, docs, AGENTS.md, README.md, BACKLOG.md]
 artifacts:
   repository_guide: README.md

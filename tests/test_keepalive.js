@@ -13,6 +13,20 @@ const vm = require("node:vm");
   const listeners = {};
   const alarms = [];
   const executed = [];
+  const overviewUrl = "https://www.e-boks.dk/privat/#/overview/";
+  const companiesUrl = "https://www.e-boks.dk/privat/#/mailbox/";
+  const pageUrls = new Map([
+    [1, "https://digitalpost.e-boks.dk/mailbox"],
+    [2, "https://digitalpost.e-boks.dk/login"],
+    [3, overviewUrl],
+    [4, "https://mitid.dk/login"],
+    [5, companiesUrl],
+    [6, "https://www.e-boks.dk/privat/#/overview/details"],
+  ]);
+  let overviewClickCount = 0;
+  let companiesClickCount = 0;
+  let showOverview = true;
+  let overviewTabUrl = overviewUrl;
   let clicked = 0;
   let selectionActive = false;
   let dialogOpen = false;
@@ -29,6 +43,18 @@ const vm = require("node:vm");
     get checked() {return selectionActive;},
     getAttribute() {return null;},
   };
+  const overview = {
+    ...inbox,
+    origin: "https://www.e-boks.dk",
+    pathname: "/privat/",
+    hash: "#/overview/",
+    click() {overviewClickCount++;},
+  };
+  const companies = {
+    ...overview,
+    hash: "#/mailbox/",
+    click() {companiesClickCount++;},
+  };
   // e-Boks keeps a hidden dialog in the DOM even when no dialog is open.
   const dialogs = [
     {checkVisibility() {return false;}},
@@ -44,6 +70,7 @@ const vm = require("node:vm");
     querySelectorAll(selector) {
       if (selector.includes("dialog")) return dialogs;
       if (selector.includes("input[type=\"checkbox\"]")) return [checkbox];
+      if (selector === "a[href]") return showOverview ? [companies, overview] : [companies];
       return [inbox];
     },
   };
@@ -62,17 +89,15 @@ const vm = require("node:vm");
       },
       action: {onClicked: {addListener(fn) {listeners.action = fn;}}},
       tabs: {
-        async query() {return [
-          {id: 1, url: "https://digitalpost.e-boks.dk/mailbox"},
-          {id: 2, url: "https://digitalpost.e-boks.dk/login"},
-          {id: 3, url: "https://www.e-boks.dk/privat/#/overview"},
-          {id: 4, url: "https://mitid.dk/login"},
-        ]},
+        async query() {
+          return [...pageUrls].map(([id, url]) => ({id, url}));
+        },
       },
       scripting: {
-        async executeScript({target, func}) {
+        async executeScript({target, func, args}) {
           executed.push(target.tabId);
-          return [{result: func()}];
+          context.location = new URL(target.tabId === 3 ? overviewTabUrl : pageUrls.get(target.tabId));
+          return [{result: func(...args)}];
         },
       },
     },
@@ -93,8 +118,10 @@ const vm = require("node:vm");
   assert.equal(executed.length, 0);
   listeners.alarm({name: "eboks-inbox-keepalive"});
   await tick();
-  assert.deepEqual(executed, [1], "Only authenticated inbox should be injected");
+  assert.deepEqual(executed, [1, 3], "Inject only into the public inbox and the private overview");
   assert.equal(clicked, 1, "A hidden dialog must not block the click");
+  assert.equal(overviewClickCount, 1, "Click the overview link even when the companies link appears first");
+  assert.equal(companiesClickCount, 0);
 
   for (const state of ["selectionActive", "dialogOpen", "userEditing"]) {
     if (state === "selectionActive") selectionActive = true;
@@ -103,7 +130,18 @@ const vm = require("node:vm");
     listeners.alarm({name: "eboks-inbox-keepalive"});
     await tick();
     assert.equal(clicked, 1, "Must not disrupt ongoing user interaction");
+    assert.equal(overviewClickCount, 1, "Apply the same interaction guards to the overview");
     selectionActive = dialogOpen = userEditing = false;
   }
-  console.log("PASS: 1-minute alarm; authenticated inbox only; skips selections/dialogs/editing");
+  showOverview = false;
+  listeners.alarm({name: "eboks-inbox-keepalive"});
+  await tick();
+  assert.equal(companiesClickCount, 0, "Never fall back to the companies link");
+
+  showOverview = true;
+  overviewTabUrl = companiesUrl;
+  listeners.alarm({name: "eboks-inbox-keepalive"});
+  await tick();
+  assert.equal(overviewClickCount, 1, "Skip if the tab navigates before injection");
+  console.log("PASS: 1-minute alarm; overview and public inbox; skips unrelated pages and active interactions");
 })().catch(error => {console.error(error); process.exitCode = 1;});

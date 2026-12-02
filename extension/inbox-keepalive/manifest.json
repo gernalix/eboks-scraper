@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "e-Boks Inbox Keepalive",
-  "version": "1.0.1",
-  "description": "Clicks an authenticated e-Boks inbox every minute; no local heartbeat host required.",
+  "version": "1.0.2",
+  "description": "Keeps supported e-Boks overview and inbox pages alive every minute.",
   "permissions": ["alarms", "scripting", "tabs"],
   "host_permissions": [
     "https://e-boks.dk/*",

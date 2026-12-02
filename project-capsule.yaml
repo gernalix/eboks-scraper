@@ -1,20 +1,22 @@
 schema_version: c2.project-capsule.v1
 identity: {project_id: 114, slug: eboks-scraper, repository_id: R0117}
 scope:
-  purpose: Validare gli script di archivio e le estensioni e-Boks con fixture locali.
+  purpose: Riconciliare la posta e-Boks con SQLite e verificare localmente gli script e le estensioni Chrome.
   boundaries: [Usare fixture per i test e lasciare la Inbox autenticata alla procedura operativa.]
 repository:
   canonical_workdir: /home/daniele/projects/eboks-scraper-repo
   branch_policy: Eseguire i controlli Fedora in un worktree isolato e pubblicare con Git nativo.
 architecture:
-  summary: Script Python per inventario e archivio più estensioni Chrome per keepalive e ispezione.
-  entrypoints: [scripts/verify_runtime.py, scripts/manage_export.py, extension]
-  important_paths: [scripts, extension, tests, docs/WORKFLOW.md]
+  summary: Inventario delle due inbox, ripresa per ID verificati in SQLite, import degli originali e OCR locale. Chrome ospita keepalive e diagnostica.
+  entrypoints: [scripts/sync_mail.py, scripts/import_archive.py, scripts/verify_runtime.py, extension/inbox-keepalive, extension/ui-probe]
+  important_paths: [scripts/scan_mailbox.js, scripts/manage_export.py, scripts/check_coverage.py, tests, docs]
 dependencies:
-  - {name: Python 3 e Node.js, purpose: Controlli locali e fixture di test.}
+  - {name: Python 3 con SQLite/FTS5 e Node.js, purpose: Archivio e fixture eseguite su Fedora.}
+  - {name: Poppler e Tesseract con dan ed eng, purpose: Estrazione del testo e riconoscimento delle pagine acquisite.}
+  - {name: Chrome e OpenCode Browse, purpose: Inventario dalla scheda e-Boks autenticata concessa dall’utente.}
 data:
-  schema: L'archivio e l'indice reali risiedono fuori dal checkout.
-  migrations: Le verifiche locali usano fixture e directory temporanee.
+  schema: SQLite privato fuori dal checkout con messages, message_documents, documents, document_payloads e documents_fts.
+  migrations: import_archive.py migra i lotti storici. sync_mail.py associa i file verificati al messaggio tramite link-legacy o import.
 runtime:
   services: []
   timers: []
@@ -27,7 +29,7 @@ commands:
   test_full: {argv: &full [sh, scripts/test-local.sh], cwd: .}
   lint: {not_applicable: La suite locale copre la verifica del sorgente richiesta.}
   deploy_install: {not_applicable: Seguire la procedura operativa del progetto.}
-  smoke: {not_applicable: La verifica del runtime usa la procedura operativa del progetto.}
+  smoke: {argv: [python3, -B, scripts/verify_runtime.py], cwd: .}
   verify:
     fast: {argv: [python3, /home/daniele/projects/codex-roadmap/tools/project_capsule.py, --repo, ., --mode, FAST], cwd: .}
     full: {argv: [python3, /home/daniele/projects/codex-roadmap/tools/project_capsule.py, --repo, ., --mode, FULL], cwd: .}
@@ -35,17 +37,22 @@ safety:
   invariants: [Usare fixture per i test e lasciare la Inbox autenticata alla procedura operativa.]
   risky_operations: [Accesso alla Inbox privata e scritture nell'archivio.]
   recovery: [Conservare i dati e consultare il runbook prima di cambiare il runtime.]
-acceptance: [L'entrypoint Fedora termina con codice zero sulle fixture locali.]
+acceptance:
+  - La suite Fedora verifica ripresa senza duplicati, recupero di originali, import e protezioni delle estensioni su fixture.
+  - Il confronto con la scheda autenticata e la rilettura di SQLite attestano l’acquisizione operativa.
 references:
   megavault: /home/daniele/MegaVault/megavault.sqlite
   c2: /home/daniele/projects/codex-roadmap/roadmap.sqlite
 freshness:
-  reviewed_commit: ee553aa6baadbeb7c7045f12d3cd3ce227270938
-  watch_paths: [scripts/verify_runtime.py, scripts/manage_export.py, extension, tests]
+  reviewed_commit: 6f06e50d1e1fc283069f16816bc28dbcc258d8ae
+  watch_paths: [scripts, extension, tests, docs, AGENTS.md, README.md, BACKLOG.md]
 artifacts:
   repository_guide: README.md
+  agents: AGENTS.md
+  architecture: docs/ARCHITECTURE.md
+  operations: docs/WORKFLOW.md
   validation: scripts/test-local.sh
 validation_hooks:
   - {id: local-fixtures, argv: *full, cwd: ., safe: true}
 change_verification:
-  - {paths: ['scripts/**', 'extension/**', 'tests/**', 'project-capsule.yaml'], commands: [test_full]}
+  - {paths: ['scripts/**', 'extension/**', 'tests/**', 'docs/**', 'AGENTS.md', 'README.md', 'BACKLOG.md', 'project-capsule.yaml'], commands: [test_full]}

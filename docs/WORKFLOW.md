@@ -43,7 +43,7 @@ WHERE md.ordinal = 1
 ORDER BY m.received_date DESC, m.section, m.message_id;
 ```
 
-`PRAGMA integrity_check` e il conteggio dei file nel database sono controlli locali. La copertura della casella richiede il confronto con l'inventario appena osservato. `check_coverage.py` usa ancora le ricevute del vecchio export e va interpretato soltanto per quei lotti storici.
+`PRAGMA integrity_check` e il conteggio dei file nel database sono controlli locali. La copertura della casella richiede il confronto con l’inventario appena osservato. `verify_runtime.py` legge la data dai nomi dei file in `documents` e l’ultimo checkpoint storico da `progress.json`. Per la data di ricezione osservata in casella usare `messages.received_date`. `check_coverage.py` usa le ricevute dei lotti storici.
 
 ## Migrazione dello storico
 

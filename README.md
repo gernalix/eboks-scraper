@@ -24,7 +24,11 @@ La decisione di esportare dipende dall'ID stabile e dagli originali verificati i
 
 ## Controlli locali su Fedora
 
-Dal worktree di lavoro, `mv-workflow plan` indica i controlli pertinenti alle
-modifiche. `mv-workflow check --select test_full` esegue il controllo completo
-e restituisce SHA, comando ed exit code. Il comando diretto equivalente è
-`sh scripts/test-local.sh`.
+La [capsula del progetto](project-capsule.yaml) dichiara gli entrypoint, gli artefatti e le verifiche FAST e FULL. Dal worktree di lavoro:
+
+```sh
+mv-workflow plan --base origin/main
+mv-workflow check --mapped --base origin/main
+```
+
+Il controllo completo si può selezionare con `mv-workflow check --select test_full`. La ricevuta include SHA, argv ed exit code. Il comando diretto equivalente è `sh scripts/test-local.sh`. Per l’inventario dell’installazione locale usare `python3 -B scripts/verify_runtime.py`.

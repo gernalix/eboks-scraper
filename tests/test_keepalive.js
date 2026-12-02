@@ -29,15 +29,20 @@ const vm = require("node:vm");
     get checked() {return selectionActive;},
     getAttribute() {return null;},
   };
+  // e-Boks keeps a hidden dialog in the DOM even when no dialog is open.
+  const dialogs = [
+    {checkVisibility() {return false;}},
+    {checkVisibility() {return dialogOpen;}},
+  ];
   const doc = {
     get activeElement() {
       return {matches() {return userEditing;}};
     },
     querySelector(selector) {
-      if (selector.includes("dialog")) return dialogOpen ? {} : null;
-      return null;
+      return this.querySelectorAll(selector)[0] ?? null;
     },
     querySelectorAll(selector) {
+      if (selector.includes("dialog")) return dialogs;
       if (selector.includes("input[type=\"checkbox\"]")) return [checkbox];
       return [inbox];
     },
@@ -89,7 +94,7 @@ const vm = require("node:vm");
   listeners.alarm({name: "eboks-inbox-keepalive"});
   await tick();
   assert.deepEqual(executed, [1], "Only authenticated inbox should be injected");
-  assert.equal(clicked, 1);
+  assert.equal(clicked, 1, "A hidden dialog must not block the click");
 
   for (const state of ["selectionActive", "dialogOpen", "userEditing"]) {
     if (state === "selectionActive") selectionActive = true;

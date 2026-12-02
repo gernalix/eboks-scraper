@@ -36,7 +36,9 @@ function clickInboxInPage() {
   const containsLabels = ["indbakke", "inbox", "posta in arrivo"];
 
   // A scheduled refresh must never disrupt a selected batch or an export dialog.
-  if (document.querySelector('[role="dialog"], dialog[open]')) {
+  if ([...document.querySelectorAll('[role="dialog"], dialog[open]')].some(
+    (dialog) => dialog.checkVisibility({opacityProperty: true, visibilityProperty: true})
+  )) {
     return {ok: false, clicked: false, reason: "dialog_open"};
   }
   if ([...document.querySelectorAll('input[type="checkbox"], [role="checkbox"]')].some(

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const vm = require("node:vm");
 
-const extension = `${__dirname}/../extension/ui-probe`;
+const extension = `${__dirname}/../extension/inbox-keepalive`;
 const script = readFileSync(`${extension}/session-prompt.js`, "utf8");
 const manifest = JSON.parse(readFileSync(`${extension}/manifest.json`, "utf8"));
 assert.deepEqual(manifest.content_scripts, [{
@@ -81,4 +81,4 @@ assert.equal(outsideMailbox.clicks, 0, "Skip if the tab left the mailbox");
 check = undefined;
 vm.runInNewContext(script, context);
 assert.equal(check, undefined, "Do not observe similar URLs outside the mailbox");
-console.log("PASS: probe confirms only the visible Digital Post session warning");
+console.log("PASS: keepalive confirms only the visible Digital Post session warning");

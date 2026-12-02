@@ -8,7 +8,6 @@ const vm = require("node:vm");
   const manifest = JSON.parse(fs.readFileSync(__dirname + "/../extension/inbox-keepalive/manifest.json"));
   assert(manifest.permissions.includes("alarms"));
   assert(!manifest.permissions.includes("nativeMessaging"));
-  assert(!manifest.content_scripts);
 
   const listeners = {};
   const alarms = [];

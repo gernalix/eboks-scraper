@@ -2,10 +2,16 @@
 
 **Repository canonico per il codice e la documentazione.** Le lettere personali e il database SQLite restano **fuori da Git** su Fedora.
 
-Prima di intervenire sul progetto, leggere:
+## Indice per attività
 
-1. **[Mappa di architettura e deployment](docs/ARCHITECTURE.md)** — percorso canonico, estensioni Chrome esistenti, Native Messaging Host, archivio, componenti verificati e limiti.
-2. **[Workflow operativo per scaricare, importare e analizzare la posta](docs/WORKFLOW.md)** — istruzioni ripetibili per ogni richiesta di nuova posta, appuntamenti, scadenze o lettere.
+| Devo… | Leggo la sezione completa |
+|---|---|
+| Trovare soltanto la nuova posta o gli originali mancanti | [Ripresa dell’esportazione](docs/WORKFLOW.md#ripresa-dellesportazione) |
+| Importare originali verificati, riprovare l’OCR o controllare appuntamenti | [Import degli originali](docs/WORKFLOW.md#import-degli-originali) |
+| Capire quale estensione tiene aperta la sessione e quale fa diagnosi | [Estensioni Chrome](docs/ARCHITECTURE.md#estensioni-chrome) |
+| Verificare chiavi SQLite, BLOB e cosa resta fuori da Git | [Archivio SQLite e browser](docs/ARCHITECTURE.md#archivio-sqlite-e-browser) |
+| Recuperare un lotto preesistente, non la nuova posta | [Migrazione dello storico](docs/WORKFLOW.md#migrazione-dello-storico) |
+| Distinguere test su fixture, inventario del deployment e prova reale | [Controlli locali su Fedora](#controlli-locali-su-fedora) e [procedura per agenti](docs/WORKFLOW.md#procedura-per-agenti) |
 
 Il database personale `eboks.sqlite` contiene i messaggi, i singoli originali, il testo cercabile e la colonna `messages.summary`. Il comando di ripresa legge la scheda autenticata già concessa a OpenCode Browse:
 

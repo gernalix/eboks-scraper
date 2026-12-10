@@ -44,12 +44,13 @@ references:
   megavault: /home/daniele/MegaVault/megavault.sqlite
   c2: /home/daniele/projects/codex-roadmap/roadmap.sqlite
 freshness:
-  reviewed_commit: 9781f3975421f3a0706c7d46b54f4d3ebbc220df
+  reviewed_commit: c7cdb222041c4cfe74920cd95801dee6e41b75e1
   watch_paths: [scripts, extension, tests, docs, AGENTS.md, README.md, BACKLOG.md]
 artifacts:
   repository_guide: README.md
   agents: AGENTS.md
   architecture: docs/ARCHITECTURE.md
+  data_model: docs/ARCHITECTURE.md
   operations: docs/WORKFLOW.md
   validation: scripts/test-local.sh
 validation_hooks:

@@ -1,0 +1,62 @@
+from contextlib import closing
+from datetime import date
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+
+from test_sync_mail import message
+import sync_live
+import sync_mail
+
+
+class LiveSyncTests(unittest.TestCase):
+    def test_partial_and_unrelated_exports_are_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'letter.zip'
+            day = '2026-12-01'
+            row = message(1, day)
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr(day + '_Body.html', '<p>text</p>')
+            with self.assertRaisesRegex(ValueError, 'partial copy'):
+                sync_live.manifest_files(path, row, ['Body', 'Attachment.txt'])
+            with self.assertRaisesRegex(ValueError, 'ambiguous'):
+                sync_live.manifest_files(path, row, ['Another letter'])
+
+    def test_recover_verified_zip_and_preserve_unrelated_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            db, journal = root / 'archive.sqlite', root / 'pending.json'
+            row = message(1, '2026-12-01')
+            path = root / 'letter.zip'
+            unrelated = root / 'unrelated.txt'
+            unrelated.write_text('Unrelated')
+            data = dict(row=row, preview=['Body', 'Appendix.txt'], before=[])
+            sync_live.atomic_json(journal, data)
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('2026-12-01_Body.html', '<p>text</p>')
+                archive.writestr('Appendix.txt', 'Attachment')
+            self.assertEqual(sync_live.archive_pending(db, root, journal, data, timeout=0), 2)
+            self.assertFalse(path.exists())
+            self.assertFalse(journal.exists())
+            self.assertTrue(unrelated.exists())
+            with closing(sync_mail.connect(db)) as reader:
+                self.assertEqual(sync_mail.inspect_message(reader, row['section'], row['id']), 'summarize')
+
+    def test_lock_excludes_a_second_writer(self):
+        with tempfile.TemporaryDirectory() as root:
+            db = Path(root) / 'archive.sqlite'
+            with sync_live.archive_lock(db):
+                with self.assertRaisesRegex(sync_live.SyncError, 'sync_in_progress'):
+                    with sync_live.archive_lock(db):
+                        self.fail('unexpected concurrent writer')
+
+    def test_incremental_boundary_keeps_pending_and_same_day(self):
+        with tempfile.TemporaryDirectory() as root:
+            db = Path(root) / 'archive.sqlite'
+            with closing(sync_mail.connect(db)) as reader, reader:
+                sync_mail.schema(reader)
+                sync_mail.observe(reader, message(1, '2026-12-01'))
+                sync_mail.observe(reader, message(2, '2026-12-02'))
+                reader.execute('UPDATE messages SET expected_files=1 WHERE received_date=?', ('2026-12-02',))
+            self.assertEqual(sync_live.incremental_since(db, date(2026, 12, 19)), date(2026, 12, 1))

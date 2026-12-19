@@ -175,17 +175,19 @@ def six_months_before(today):
     return date(year, month, min(today.day, monthrange(year, month)[1]))
 
 
-def browser_inventory(tab, since, today):
-    settings = {'since': since.isoformat(), 'today': today.isoformat()}
+def browser_call(tab, settings, marker):
     script = Path(__file__).with_name('scan_mailbox.js').read_text(encoding='utf-8')
-    params = {'code': f'const settings = {json.dumps(settings)};\n{script}', 'timeoutMs': 90000}
+    params = {'code': f'const settings = {json.dumps(settings)};\n{script}', 'timeoutMs': 180000}
     result = subprocess.run(['browse', 'execute', '--tab', tab, '--json', json.dumps(params)],
-                            capture_output=True, text=True, timeout=100, check=False)
-    marker = 'EBOKS_INVENTORY:'
+                            capture_output=True, text=True, timeout=185, check=False)
     lines = [line[len(marker):] for line in result.stdout.splitlines() if line.startswith(marker)]
     if result.returncode or len(lines) != 1:
-        raise RuntimeError('Live inbox scan failed. Check the authenticated, lent tab and both inboxes.')
+        raise RuntimeError('Live inbox action failed. Check the authenticated, lent tab and both inboxes.')
     return json.loads(lines[0])
+
+
+def browser_inventory(tab, since, today):
+    return browser_call(tab, {'since': since.isoformat(), 'today': today.isoformat()}, 'EBOKS_INVENTORY:')
 
 
 def print_plan(connection, records):
@@ -197,6 +199,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--db', type=Path, default=ROOT / 'eboks.sqlite')
     commands = parser.add_subparsers(dest='command', required=True)
+    sync = commands.add_parser('sync', help='Synchronize both authenticated inboxes')
+    sync.add_argument('--tab')
+    sync.add_argument('--since', type=date.fromisoformat)
+    sync.add_argument('--download-dir', type=Path, default=Path.home() / 'Downloads')
     scan = commands.add_parser('scan', help='Read both authenticated inboxes and plan the exact messages to export')
     scan.add_argument('--tab', required=True, help='Existing, authenticated OpenCode Browse tab')
     scan.add_argument('--since', type=date.fromisoformat, help='Earliest date of this reconciliation')
@@ -208,6 +214,15 @@ def main():
             command.add_argument('--remove-download', action='store_true',
                                  help='Remove this exact file only after SQLite readback')
     args = parser.parse_args()
+    if args.command == 'sync':
+        from sync_live import run, SyncError
+        try:
+            report = run(args.db.expanduser().resolve(), args.tab,
+                         args.since, args.download_dir.expanduser())
+        except SyncError as exc:
+            report = {'status': 'FAIL', 'reason': str(exc)}
+        print(json.dumps(report, ensure_ascii=False))
+        return 0 if report['status'] == 'PASS' else 1
     if args.command == 'scan':
         today = datetime.now(COPENHAGEN).date()
         since = args.since or six_months_before(today)
@@ -250,4 +265,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

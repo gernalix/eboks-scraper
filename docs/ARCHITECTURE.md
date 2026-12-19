@@ -35,6 +35,8 @@ Altri percorsi storici, **non canonici**: `~/projects/eboks-scraper/` (vecchia c
 
 `messages` usa `(section, message_id)` come chiave, con metadati di ricezione e riassunto. `message_documents` assegna un ordine agli originali, cominciando dal corpo. `documents` conserva provenienza e testo. `document_payloads` conserva i byte dei file, condivisi se l'hash coincide. Il nome di uno ZIP è una traccia di provenienza per i membri. L'import elimina il contenitore di transito su richiesta dopo il readback di tutti i membri.
 
+`sync_mail.py sync` orchestra inventario, ripresa per ID, download ufficiale, import, OCR e verifica finale. La Mini App usa il manifest privato di transito e il report aggregato tramite il comando canonico registrato in MegaVault. Il manifest di catalogo versionato dichiara soltanto l’argv e le autorizzazioni richieste.
+
 `sync_mail.py scan` usa la scheda già autenticata di OpenCode Browse per leggere la posta pubblica e aziendale. `plan` applica la stessa riconciliazione a un inventario UI già raccolto. `import` scrive gli originali e il loro collegamento dopo la verifica del lotto. Vedere [WORKFLOW.md](WORKFLOW.md) per formati, stati e comandi di verifica.
 
 Cookie, token, endpoint privati e dati personali restano fuori dal workflow Git. Gli export, SQLite e le ricevute private restano su Fedora. Le estensioni installate mantengono le rispettive funzioni di keepalive e diagnostica.

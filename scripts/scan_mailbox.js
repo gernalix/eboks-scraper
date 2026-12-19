@@ -58,7 +58,7 @@ async function scanSection(kind) {
       throw new Error('Sort the inbox by reception date, newest first');
     }
     if (dates.at(-1) < settings.since || !await more.isVisible()) break;
-    await more.press('Enter', timeout);
+    await more.evaluate(button => button.click());
     await page.locator(selector).nth(rows.length).waitFor({ state: 'visible', ...timeout });
     rows = await visibleRows(kind);
   }
@@ -80,21 +80,21 @@ async function companyCopyPreview(expected, read) {
   const dialog = page.getByRole('dialog');
   const heading = dialog.getByRole('heading', { name: names.copy });
   try {
-    for (const item of expected) await page.locator(`#${item.control}`).press('Space', timeout);
+    for (const item of expected) await page.locator(`#${item.control}`).evaluate(control => control.click());
     const selected = (await visibleRows('company')).filter(row => row.checked).map(row => row.control);
     if (selected.length !== expected.length || expected.some(row => !selected.includes(row.control))) {
       throw new Error('Company message selection changed');
     }
-    await actions.press('Enter', timeout);
-    await copy.press('Enter', timeout);
+    await actions.evaluate(control => control.click());
+    await copy.evaluate(control => control.click());
     await heading.waitFor({ state: 'visible', ...timeout });
     return await read(dialog);
   } finally {
-    if (await heading.isVisible()) await dialog.getByRole('button', { name: names.cancel }).click(timeout);
+    if (await heading.isVisible()) await dialog.getByRole('button', { name: names.cancel }).evaluate(control => control.click());
     if (!await dialog.isVisible()) {
       for (const row of await visibleRows('company')) {
         if (row.checked && expected.some(item => item.control === row.control)) {
-          await page.locator(`#${row.control}`).press('Space', timeout);
+          await page.locator(`#${row.control}`).evaluate(control => control.click());
         }
       }
     }
@@ -131,25 +131,86 @@ function metadata(row, section, id) {
   return { section, id, sender, subject, received_date, folder: 'Indbakke' };
 }
 
-await snapshot();
-const start = await page.url();
-if (!/^https:\/\/(?:www\.e-boks\.dk\/privat\/#\/(?:overview|mailbox)|digitalpost\.e-boks\.dk\/mailbox)/i.test(start)) {
-  throw new Error('Open the authenticated e-Boks overview or inbox');
+async function openSection(kind) {
+  const start = await page.url();
+  if (!/^https:\/\/(?:www\.e-boks\.dk\/privat\/#\/(?:overview|mailbox)|digitalpost\.e-boks\.dk\/mailbox)/i.test(start)) {
+    throw new Error('Open the authenticated e-Boks overview or inbox');
+  }
+  if (kind === 'public' && !start.startsWith('https://digitalpost.e-boks.dk/mailbox')) {
+    await switchMailbox(names.publicMail, 'https://digitalpost.e-boks.dk/mailbox');
+  } else if (kind === 'company' && !start.includes('www.e-boks.dk/privat/#/mailbox')) {
+    if (!start.startsWith('https://digitalpost.e-boks.dk/mailbox')) {
+      await switchMailbox(names.publicMail, 'https://digitalpost.e-boks.dk/mailbox');
+    }
+    await switchMailbox(names.companyMail, 'https://www.e-boks.dk/privat/#/mailbox');
+  }
+  const heading = page.getByRole('heading', { name: names.inbox });
+  if (!await heading.isVisible()) await page.getByRole(kind === 'public'?'button':'link', {name:names.inbox}).evaluate(node=>node.click());
+  await heading.waitFor({state:'visible', ...timeout});
+  await page.waitForTimeout(1500);
 }
-if (!start.startsWith('https://digitalpost.e-boks.dk/mailbox')) {
-  await switchMailbox(names.publicMail, 'https://digitalpost.e-boks.dk/mailbox');
+
+async function selectPublic(item) {
+  const rows = await scanSection('public');
+  const row = rows.find(row => row.control === item.id);
+  if (!row || row.received_date !== item.received_date) throw new Error('Public message no longer matches');
+  const control = page.locator(`input[id="${item.id}"]`);
+  await control.evaluate(node => node.click());
+  if (!await control.isChecked()) throw new Error('Unable to select public message');
+  await page.getByRole('button', {name:names.copy}).evaluate(node => node.click());
+  const dialog = page.getByRole('dialog').filter({has:page.getByRole('heading',{name:names.copy})});
+  await dialog.waitFor({state:'visible', ...timeout});
+  return dialog;
 }
-await page.getByRole('button', { name: names.inbox }).press('Enter', timeout);
+
+if (settings.action === 'prepare') {
+  const item = settings.item;
+  const kind = item.section === 'posta-pubblica' ? 'public' : 'company';
+  await openSection(kind);
+  if (kind === 'public') {
+    const dialog = await selectPublic(item);
+    // The preview lists the message body first, then any attached originals.
+    const preview = await dialog.evaluate(node => {
+      const list = node.querySelector('[class*=save_messageList]');
+      if (!list || list.children.length !== 1) throw new Error('Unexpected public copy preview');
+      return [...list.querySelectorAll('.font-weight-bold')].map(n => n.innerText.trim());
+    });
+    if (!preview.length) throw new Error('Empty copy preview');
+    return `EBOKS_PREVIEW:${JSON.stringify(preview)}`;
+  }
+  const rows = await scanSection('company');
+  let target;
+  for (const [index, row] of rows.entries()) {
+    if (row.received_date !== item.received_date) continue;
+    if (await companyIdentity(row,index,rows) === item.id) { target = row; break; }
+  }
+  if (!target) throw new Error('Company message no longer matches');
+  await page.locator(`#${target.control}`).evaluate(node => node.click());
+  await page.getByRole('link', {name:names.moreActions}).evaluate(node=>node.click());
+  await page.getByRole('menuitem', {name:names.copy}).evaluate(node=>node.click());
+  const dialog = page.getByRole('dialog').filter({has:page.getByRole('heading',{name:names.copy})});
+  await dialog.waitFor({state:'visible',...timeout});
+  const preview = await dialog.locator('ul > li').allTextContents();
+  if (!preview.length) throw new Error('Empty company copy preview');
+  return `EBOKS_PREVIEW:${JSON.stringify(preview.map(name=>name.trim()))}`;
+}
+if (settings.action === 'save') {
+  const dialog=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:names.copy})});
+  await dialog.getByRole('button',{name:/^(Gem|Salva|Save)$/i}).evaluate(node=>node.click());
+  const confirm=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:/^(Bekræft|Conferma|Confirm)$/i})});
+  if(await confirm.isVisible()) await confirm.getByRole('button',{name:/^OK$/i}).evaluate(node=>node.click());
+  return 'EBOKS_SAVED:true';
+}
+
+await openSection('public');
 const publicMail = (await scanSection('public')).filter(row => row.received_date >= settings.since)
   .map(row => metadata(row, 'posta-pubblica', row.control));
-await switchMailbox(names.companyMail, 'https://www.e-boks.dk/privat/#/mailbox');
-await page.getByRole('link', { name: names.inbox }).press('Enter', timeout);
+await openSection('company');
 const companies = await scanSection('company');
 const companyMail = [];
 for (const [index, row] of companies.entries()) {
   if (row.received_date < settings.since) break;
   companyMail.push(metadata(row, 'posta-aziende', await companyIdentity(row, index, companies)));
 }
-await switchMailbox(names.publicMail, 'https://digitalpost.e-boks.dk/mailbox');
-await page.getByRole('button', { name: names.inbox }).waitFor({ state: 'visible', ...timeout });
+await openSection('public');
 return `EBOKS_INVENTORY:${JSON.stringify([...publicMail, ...companyMail])}`;

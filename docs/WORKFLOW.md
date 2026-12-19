@@ -4,6 +4,18 @@
 
 In Digital Post, `Inbox Keepalive` conferma con «OK» l’avviso ufficiale di sessione in scadenza. Dopo un ricaricamento dell’estensione, aggiornare le schede Digital Post aperte per attivare il controllo.
 
+## Sincronizzazione standard
+
+```sh
+python3 scripts/sync_mail.py sync
+```
+
+Il comando individua una sola scheda e-Boks concessa a Browse. Aprire e-Boks in Chrome, completare MitID se necessario e consentire il salvataggio automatico in Downloads. Il report JSON contiene conteggi aggregati e stato; `--tab` risolve più schede, `--download-dir` indica una diversa destinazione Chrome. `--since` estende la ricerca. La data predefinita è quella dell’ultima lettera archiviata in SQLite, inclusi gli ID nuovi dello stesso giorno e gli eventuali record pendenti. Se l'archivio è nuovo, si usano sei mesi.
+
+Ogni salvataggio usa un singolo messaggio e confronta i membri scaricati con l’anteprima; lotti incompleti o ambigui vengono conservati. Il manifesto privato resta accanto al DB fino al readback. Se il download non è verificabile, completare la finestra di Chrome e riprovare. In caso di manifesto pendente privo del file corrispondente, verificare manualmente l’anteprima e la provenienza prima di ripetere l’esportazione. Il lock impedisce due sincronizzazioni simultanee. Il report privato `eboks.sync-report.json` non contiene testo, ID delle lettere o credenziali.
+
+Nella Mini App, cercare «Sincronizza e-Boks» e toccare il comando. Il catalogo MegaVault gestisce autorizzazione, esecuzione Fedora e ricevuta. I riassunti rimangono un'attività semantica successiva.
+
 ## Ripresa dell’esportazione
 
 Da un checkout del progetto, con la scheda e-Boks già concessa a OpenCode Browse:

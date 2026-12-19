@@ -13,11 +13,13 @@
 | Recuperare un lotto preesistente, non la nuova posta | [Migrazione dello storico](docs/WORKFLOW.md#migrazione-dello-storico) |
 | Distinguere test su fixture, inventario del deployment e prova reale | [Controlli locali su Fedora](#controlli-locali-su-fedora) e [procedura per agenti](docs/WORKFLOW.md#procedura-per-agenti) |
 
-Il database personale `eboks.sqlite` contiene i messaggi, i singoli originali, il testo cercabile e la colonna `messages.summary`. Il comando di ripresa legge la scheda autenticata già concessa a OpenCode Browse:
+Il database personale `eboks.sqlite` contiene i messaggi, i singoli originali, il testo cercabile e la colonna `messages.summary`. Il comando standard completa la sincronizzazione deterministica dalla scheda autenticata già concessa a OpenCode Browse:
 
 ```sh
-python3 scripts/sync_mail.py scan --tab ID_SCHEDA
+python3 scripts/sync_mail.py sync
 ```
+
+Il comando parte dalla data dell’ultima lettera archiviata, include gli ID nuovi dello stesso giorno e riprende le lettere pendenti. `--tab ID_SCHEDA` risolve ambiguità; `--since YYYY-MM-DD` permette un controllo più ampio. In Telegram Mini App, «Sincronizza e-Boks» usa lo stesso comando registrato nel manifest `.megavault/commands-v1.json`.
 
 La decisione di esportare dipende dall'ID stabile e dagli originali verificati in SQLite. L'import può eliminare il download di transito dopo la verifica. Il [workflow operativo](docs/WORKFLOW.md) descrive la selezione, i formati originali, il fallback OCR e l'aggiornamento degli appuntamenti.
 

@@ -9,7 +9,7 @@ repository:
 architecture:
   summary: Inventario delle due inbox, ripresa per ID verificati in SQLite, import degli originali e OCR locale. Chrome ospita keepalive e diagnostica.
   entrypoints: [scripts/sync_mail.py, scripts/import_archive.py, scripts/verify_runtime.py, extension/inbox-keepalive, extension/ui-probe]
-  important_paths: [scripts/scan_mailbox.js, scripts/manage_export.py, scripts/check_coverage.py, tests, docs]
+  important_paths: [.megavault/commands-v1.json, scripts/sync_live.py, scripts/scan_mailbox.js, scripts/manage_export.py, scripts/check_coverage.py, tests, docs]
 dependencies:
   - {name: Python 3 con SQLite/FTS5 e Node.js, purpose: Archivio e fixture eseguite su Fedora.}
   - {name: Poppler e Tesseract con dan ed eng, purpose: Estrazione del testo e riconoscimento delle pagine acquisite.}
@@ -56,4 +56,4 @@ artifacts:
 validation_hooks:
   - {id: local-fixtures, argv: *full, cwd: ., safe: true}
 change_verification:
-  - {paths: ['scripts/**', 'extension/**', 'tests/**', 'docs/**', 'AGENTS.md', 'README.md', 'BACKLOG.md', 'project-capsule.yaml'], commands: [test_full]}
+  - {paths: ['scripts/**', 'extension/**', 'tests/**', 'docs/**', 'AGENTS.md', 'README.md', 'BACKLOG.md', 'project-capsule.yaml', '.megavault/commands-v1.json'], commands: [test_full]}

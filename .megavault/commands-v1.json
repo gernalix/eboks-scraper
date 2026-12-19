@@ -1,0 +1,22 @@
+{
+  "contract_version": "megavault.command/v1",
+  "project_id": 114,
+  "owner": "eboks-scraper",
+  "commands": [
+    {
+      "key": "sync_mail",
+      "host_scope": "fedora",
+      "entrypoint": "python3",
+      "argv": ["scripts/sync_mail.py", "sync"],
+      "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "working_directory": ".",
+      "prerequisites": ["Authenticated e-Boks tab explicitly lent to OpenCode Browse", "Automatic Chrome downloads to Downloads", "SQLite archive and OCR tools"],
+      "timeout_seconds": 1200,
+      "idempotency": "idempotent",
+      "risk": "medium",
+      "state": "enabled",
+      "description": "Sincronizza le due inbox e-Boks con SQLite su Fedora e verifica gli originali, senza comunicare il contenuto delle lettere.",
+      "display_title": "Sincronizza e-Boks"
+    }
+  ]
+}

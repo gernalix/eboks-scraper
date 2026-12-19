@@ -163,18 +163,29 @@ async function selectPublic(item) {
   return dialog;
 }
 
+async function publicPreview(dialog) {
+  return await dialog.evaluate(node => {
+    const list = node.querySelector('[class*=save_messageList]');
+    if (!list || list.children.length !== 1) throw new Error('Unexpected public copy preview');
+    const entries = [...list.querySelectorAll('.py-2')];
+    return entries.map(entry => {
+      const checkbox = entry.querySelector('input[type=checkbox]');
+      if (checkbox && !checkbox.checked) throw new Error('An original is not selected');
+      const title = entry.querySelector('.text-truncate');
+      const details = entry.querySelector('.pr-1');
+      if (!title || !details) throw new Error('An original lacks preview details');
+      return {title:title.innerText.trim(), details:details.innerText.trim()};
+    });
+  });
+}
+
 if (settings.action === 'prepare') {
   const item = settings.item;
   const kind = item.section === 'posta-pubblica' ? 'public' : 'company';
   await openSection(kind);
   if (kind === 'public') {
     const dialog = await selectPublic(item);
-    // The preview lists the message body first, then any attached originals.
-    const preview = await dialog.evaluate(node => {
-      const list = node.querySelector('[class*=save_messageList]');
-      if (!list || list.children.length !== 1) throw new Error('Unexpected public copy preview');
-      return [...list.querySelectorAll('.font-weight-bold')].map(n => n.innerText.trim());
-    });
+    const preview = await publicPreview(dialog);
     if (!preview.length) throw new Error('Empty copy preview');
     return `EBOKS_PREVIEW:${JSON.stringify(preview)}`;
   }
@@ -196,6 +207,15 @@ if (settings.action === 'prepare') {
 }
 if (settings.action === 'save') {
   const dialog=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:names.copy})});
+  const item = settings.item;
+  if (item.section === 'posta-pubblica') {
+    const selected = (await visibleRows('public')).filter(row => row.checked);
+    if (selected.length !== 1 || selected[0].control !== item.id) throw new Error('Public selection changed before save');
+    if (JSON.stringify(await publicPreview(dialog)) !== JSON.stringify(settings.preview)) throw new Error('Public copy preview changed before save');
+  } else {
+    const preview = (await dialog.locator('ul > li').allTextContents()).map(name=>name.trim());
+    if (JSON.stringify(preview) !== JSON.stringify(settings.preview)) throw new Error('Company copy preview changed before save');
+  }
   await dialog.getByRole('button',{name:/^(Gem|Salva|Save)$/i}).evaluate(node=>node.click());
   const confirm=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:/^(Bekræft|Conferma|Confirm)$/i})});
   if(await confirm.isVisible()) await confirm.getByRole('button',{name:/^OK$/i}).evaluate(node=>node.click());

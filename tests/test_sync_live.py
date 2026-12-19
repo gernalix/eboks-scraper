@@ -73,3 +73,19 @@ class LiveSyncTests(unittest.TestCase):
                 self.assertFalse(sync_live.corroborate_single_pdf(path, dict(row, received_date='2026-12-02'), ['Substantialword']))
             with patch.object(sync_live.mail, 'extract', return_value=('Text from another organisation', 1)):
                 self.assertFalse(sync_live.corroborate_single_pdf(path, row, ['Substantialword']))
+
+    def test_preview_size_distinguishes_body_and_attachment_with_different_names(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'letter.zip'
+            body = b'%PDF-' + b'a' * 63314
+            attachment = b'%PDF-' + b'b' * 458071
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('2026-12-01_attachment-original.pdf', attachment)
+                archive.writestr('2026-12-01_body-original.pdf', body)
+            row = message(1, '2026-12-01')
+            preview = [{'title': 'Different body title', 'details': '(PDF,61.83 KB)'},
+                       {'title': 'Different attachment title', 'details': '(PDF,447.34 KB)'}]
+            self.assertEqual(sync_live.manifest_files(path, row, preview),
+                             ['2026-12-01_body-original.pdf', '2026-12-01_attachment-original.pdf'])
+            with self.assertRaisesRegex(ValueError, 'ambiguous'):
+                sync_live.manifest_files(path, row, [dict(preview[0], details='(PDF,62.00 KB)'), preview[1]])

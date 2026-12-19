@@ -66,7 +66,7 @@ def norm(value):
 def match_name(name, title, day, *, body):
     base = Path(name).name
     stem = Path(base).stem
-    if body:
+    if body or re.match(r'^\d{4}-\d{2}-\d{2}_', stem):
         dates = [(date.fromisoformat(day) + timedelta(days=offset)).isoformat() for offset in (-1, 0, 1)]
         prefix = next((value for value in dates if stem.startswith(value + '_')), None)
         if not prefix:
@@ -76,20 +76,49 @@ def match_name(name, title, day, *, body):
         '.pdf', '.html', '.htm', '.txt', '.plain', '.rtf', '.docx', '.png', '.jpg', '.jpeg'} else title)
 
 
+def size_matches(size, details):
+    match = re.fullmatch(r'\(\s*([^,]+),\s*(\d+(?:[.,]\d+)?)\s*(B|KB|MB|GB)\s*\)', details, re.I)
+    if not match:
+        return False
+    unit = {'B':1,'KB':1024,'MB':1024**2,'GB':1024**3}[match[3].upper()]
+    shown = match[2].replace(',', '.')
+    precision = len(shown.partition('.')[2])
+    return abs(size / unit - float(shown)) <= 0.5 * 10**(-precision) + 1e-8
+
+
+def preview_title(value):
+    return value['title'] if isinstance(value, dict) else value
+
+
 def manifest_files(path, row, preview):
     if path.suffix.lower() == '.zip':
         with zipfile.ZipFile(path) as archive:
-            names = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+            entries = [entry for entry in archive.infolist() if not entry.is_dir()]
+            names = [entry.filename for entry in entries]
+            sizes = {entry.filename: entry.file_size for entry in entries}
             if len(names) != len(set(names)) or archive.testzip() is not None:
                 raise ValueError('invalid ZIP')
     else:
         names = [path.name]
+        sizes = {path.name: path.stat().st_size}
     if len(names) != len(preview):
         raise ValueError('partial copy')
     ordered = []
-    for ordinal, title in enumerate(preview):
-        matches = [name for name in names if name not in ordered and
-                   match_name(name, title, row['received_date'], body=ordinal == 0)]
+    for ordinal, item in enumerate(preview):
+        title = preview_title(item)
+        available = [name for name in names if name not in ordered]
+        if isinstance(item, dict):
+            details = item['details']
+            available = [name for name in available if size_matches(sizes[name], details)]
+        matches = [name for name in available if match_name(name, title, row['received_date'], body=ordinal == 0)]
+        if len(matches) != 1 and isinstance(item, dict):
+            # The official dialog exposes the original file size and type even
+            # when the actual filename differs from its displayed title.
+            format_name = item['details'].partition(',')[0].lstrip('(').strip().lower()
+            day = date.fromisoformat(row['received_date'])
+            allowed_days = {(day + timedelta(days=offset)).isoformat() for offset in (-1, 0, 1)}
+            matches = [name for name in available if Path(name).suffix.lower() == '.' + format_name
+                       and (ordinal != 0 or Path(name).name[:10] in allowed_days)]
         if len(matches) != 1:
             raise ValueError('ambiguous copy association')
         ordered.append(matches[0])
@@ -104,7 +133,7 @@ def corroborate_single_pdf(path, row, preview):
     """
     if len(preview) != 1 or path.suffix.lower() != '.pdf' or not path.name.startswith(row['received_date'] + '_'):
         return False
-    words = [norm(word) for word in preview[0].split() if len(norm(word)) >= 10]
+    words = [norm(word) for word in preview_title(preview[0]).split() if len(norm(word)) >= 10]
     if not any(word in norm(path.stem[11:]) for word in words):
         return False
     sender = norm(row['sender'])
@@ -136,7 +165,7 @@ def wait_download(directory, journal, timeout=50):
             except (OSError, ValueError, zipfile.BadZipFile, RuntimeError):
                 continue
             candidates.append((path, names))
-        if not candidates and len(new_files) == 1 and corroborate_single_pdf(new_files[0], journal['row'], journal['preview']):
+        if not candidates and len(new_files) == 1 and isinstance(journal['preview'][0], str) and corroborate_single_pdf(new_files[0], journal['row'], journal['preview']):
             candidates.append((new_files[0], [new_files[0].name]))
         if len(candidates) > 1:
             raise SyncError('ambiguous_download_preserved')
@@ -232,11 +261,14 @@ def run(db, requested_tab, since, directory):
                     continue
                 settings = {'since': row['received_date'], 'today': today.isoformat(), 'item': row}
                 preview = mail.browser_call(tab, dict(settings, action='prepare'), 'EBOKS_PREVIEW:')
-                if not isinstance(preview, list) or not all(isinstance(value, str) and value for value in preview):
+                if not isinstance(preview, list) or not preview or not all(
+                        isinstance(value, str) and value or isinstance(value, dict) and
+                        isinstance(value.get('title'), str) and isinstance(value.get('details'), str)
+                        for value in preview):
                     raise SyncError('invalid_export_preview')
                 journal = dict(row=row, preview=preview, before=[p.name for p in directory.iterdir()])
                 atomic_json(journal_path, journal)
-                mail.browser_call(tab, dict(settings, action='save'), 'EBOKS_SAVED:')
+                mail.browser_call(tab, dict(settings, action='save', preview=preview), 'EBOKS_SAVED:')
                 count = archive_pending(db, directory, journal_path, journal)
                 report['letters'] += 1
                 report['original_files'] += count

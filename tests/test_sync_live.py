@@ -89,3 +89,25 @@ class LiveSyncTests(unittest.TestCase):
                              ['2026-12-01_body-original.pdf', '2026-12-01_attachment-original.pdf'])
             with self.assertRaisesRegex(ValueError, 'ambiguous'):
                 sync_live.manifest_files(path, row, [dict(preview[0], details='(PDF,62.00 KB)'), preview[1]])
+
+    def test_pending_retry_only_when_no_new_file_and_same_preview(self):
+        from datetime import date
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            db = root / 'archive.sqlite'
+            downloads = root / 'downloads'
+            downloads.mkdir()
+            journal_path = root / 'pending.json'
+            row = message(1, '2026-12-01')
+            data = {'row': row, 'preview': ['Body'], 'before': []}
+            error = sync_live.SyncError('download_missing_or_association_unverified')
+            with patch.object(sync_live, 'archive_pending', side_effect=[error, 1]), patch.object(sync_live.mail, 'browser_call', side_effect=[['Body'], True]) as browser:
+                self.assertEqual(sync_live.recover_pending(db, downloads, journal_path, data, 'tab', date(2026, 12, 19)), 1)
+                self.assertEqual(browser.call_count, 2)
+                self.assertEqual(data['retry_count'], 1)
+            data.pop('retry_count')
+            (downloads / 'partial.crdownload').write_bytes(b'partial')
+            with patch.object(sync_live, 'archive_pending', side_effect=error), patch.object(sync_live.mail, 'browser_call') as browser:
+                with self.assertRaises(sync_live.SyncError):
+                    sync_live.recover_pending(db, downloads, journal_path, data, 'tab', date(2026, 12, 19))
+                browser.assert_not_called()

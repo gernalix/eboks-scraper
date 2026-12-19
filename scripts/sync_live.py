@@ -195,6 +195,35 @@ def archive_pending(db, directory, journal_path, journal, timeout=50):
     return len(files)
 
 
+def recover_pending(db, directory, journal_path, journal, tab, today):
+    try:
+        return archive_pending(db, directory, journal_path, journal, timeout=5)
+    except SyncError as exc:
+        if str(exc) != 'download_missing_or_association_unverified' or journal.get('retry_count', 0) >= 1:
+            raise
+        if any(path.name not in journal['before'] for path in directory.iterdir()):
+            # Preserve all new files, including partial downloads; they may still
+            # be produced by the previous official copy action.
+            raise
+    row = journal['row']
+    settings = {'since': row['received_date'], 'today': today.isoformat(), 'item': row}
+    preview = mail.browser_call(tab, dict(settings, action='prepare'), 'EBOKS_PREVIEW:')
+    if preview != journal['preview']:
+        raise SyncError('pending_preview_changed')
+    journal['retry_count'] = 1
+    atomic_json(journal_path, journal)
+    mail.browser_call(tab, dict(settings, action='save', preview=preview), 'EBOKS_SAVED:')
+    return archive_pending(db, directory, journal_path, journal)
+
+
+def pending_counts(connection, report):
+    report['extract_pending'] = connection.execute('''SELECT count(*) FROM messages m WHERE EXISTS (
+        SELECT 1 FROM message_documents md JOIN documents d ON d.id=md.document_id
+        WHERE md.section=m.section AND md.message_id=m.message_id AND d.extracted=0)''').fetchone()[0]
+    report['summary_pending'] = connection.execute('''SELECT count(*) FROM messages
+        WHERE expected_files IS NOT NULL AND coalesce(trim(summary),'')='' ''').fetchone()[0]
+
+
 def verify_database(connection):
     if connection.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or connection.execute('PRAGMA foreign_key_check').fetchone():
         raise SyncError('sqlite_integrity_failed')
@@ -242,7 +271,7 @@ def run(db, requested_tab, since, directory):
                             raise
                         journal_path.unlink()
                 else:
-                    count = archive_pending(db, directory, journal_path, journal)
+                    count = recover_pending(db, directory, journal_path, journal, tab, today)
                     report['letters'] += 1
                     report['original_files'] += count
                     report['attachments'] += count - 1
@@ -251,6 +280,8 @@ def run(db, requested_tab, since, directory):
             except RuntimeError:
                 raise SyncError('check_eboks_session_reauthenticate_mitid_if_expired') from None
             mail.validate_inventory(inventory)
+            report['inbox_public'] = sum(row['section'] == 'posta-pubblica' for row in inventory)
+            report['inbox_company'] = sum(row['section'] == 'posta-aziende' for row in inventory)
             with closing(mail.connect(db)) as connection, connection:
                 mail.schema(connection)
                 for row in inventory:
@@ -285,16 +316,15 @@ def run(db, requested_tab, since, directory):
                 checked = mail.plan(connection, inventory)
                 report['inbox_public'] = sum(row['section'] == 'posta-pubblica' for row in checked)
                 report['inbox_company'] = sum(row['section'] == 'posta-aziende' for row in checked)
-                report['extract_pending'] = connection.execute('''SELECT count(*) FROM messages m WHERE EXISTS (
-                    SELECT 1 FROM message_documents md JOIN documents d ON d.id=md.document_id
-                    WHERE md.section=m.section AND md.message_id=m.message_id AND d.extracted=0)''').fetchone()[0]
-                report['summary_pending'] = connection.execute('''SELECT count(*) FROM messages
-                    WHERE expected_files IS NOT NULL AND coalesce(trim(summary),'')='' ''').fetchone()[0]
+                pending_counts(connection, report)
                 if any(row['state'] == 'export' for row in checked):
                     raise SyncError('inbox_changed_or_incomplete_repeat_sync')
             report['status'] = 'PASS'
         except (SyncError, OSError, RuntimeError, sqlite3.Error, ValueError, KeyError, subprocess.SubprocessError) as exc:
             report['reason'] = str(exc) if isinstance(exc, SyncError) else 'sync_failed_check_session_or_private_transit'
+        if db.exists():
+            with closing(mail.connect(db)) as reader:
+                pending_counts(reader, report)
         report['finished_at'] = datetime.now(mail.COPENHAGEN).isoformat()
         atomic_json(report_path, report)
     return report

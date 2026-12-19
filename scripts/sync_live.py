@@ -96,20 +96,48 @@ def manifest_files(path, row, preview):
     return ordered
 
 
+def corroborate_single_pdf(path, row, preview):
+    """Some official PDF filenames describe the document differently from the subject.
+
+    Use a shared substantial title token, exact receipt day, and the sender in
+    extracted text. This fallback is only for a single newly created PDF.
+    """
+    if len(preview) != 1 or path.suffix.lower() != '.pdf' or not path.name.startswith(row['received_date'] + '_'):
+        return False
+    words = [norm(word) for word in preview[0].split() if len(norm(word)) >= 10]
+    if not any(word in norm(path.stem[11:]) for word in words):
+        return False
+    sender = norm(row['sender'])
+    if len(sender) < 6:
+        return False
+    try:
+        raw = path.read_bytes()
+        if b'%PDF-' not in raw[:1024]:
+            return False
+        text, extracted = mail.extract(path.name, raw)
+        return bool(extracted and text and sender in norm(text))
+    except (OSError, ValueError):
+        return False
+
+
 def wait_download(directory, journal, timeout=50):
     end = time.monotonic() + timeout
     while True:
         candidates = []
+        new_files = []
         for path in directory.iterdir():
             if path.name in journal['before'] or path.is_symlink() or not path.is_file():
                 continue
             if path.suffix in {'.crdownload', '.tmp', '.part'}:
                 continue
+            new_files.append(path)
             try:
                 names = manifest_files(path, journal['row'], journal['preview'])
             except (OSError, ValueError, zipfile.BadZipFile, RuntimeError):
                 continue
             candidates.append((path, names))
+        if not candidates and len(new_files) == 1 and corroborate_single_pdf(new_files[0], journal['row'], journal['preview']):
+            candidates.append((new_files[0], [new_files[0].name]))
         if len(candidates) > 1:
             raise SyncError('ambiguous_download_preserved')
         if candidates:

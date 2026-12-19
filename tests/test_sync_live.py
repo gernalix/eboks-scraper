@@ -3,6 +3,7 @@ from datetime import date
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from test_sync_mail import message
@@ -60,3 +61,15 @@ class LiveSyncTests(unittest.TestCase):
                 sync_mail.observe(reader, message(2, '2026-12-02'))
                 reader.execute('UPDATE messages SET expected_files=1 WHERE received_date=?', ('2026-12-02',))
             self.assertEqual(sync_live.incremental_since(db, date(2026, 12, 19)), date(2026, 12, 1))
+
+    def test_pdf_alternate_title_requires_exact_date_and_sender(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / '2026-12-01_Substantialword-alternate.pdf'
+            path.write_bytes(b'%PDF-test')
+            row = message(1, '2026-12-01')
+            with patch.object(sync_live.mail, 'extract', return_value=('Text from Sender', 1)):
+                self.assertTrue(sync_live.corroborate_single_pdf(path, row, ['Substantialword other']))
+                self.assertFalse(sync_live.corroborate_single_pdf(path, row, ['Unrelatedword']))
+                self.assertFalse(sync_live.corroborate_single_pdf(path, dict(row, received_date='2026-12-02'), ['Substantialword']))
+            with patch.object(sync_live.mail, 'extract', return_value=('Text from another organisation', 1)):
+                self.assertFalse(sync_live.corroborate_single_pdf(path, row, ['Substantialword']))

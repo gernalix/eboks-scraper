@@ -111,3 +111,23 @@ class LiveSyncTests(unittest.TestCase):
                 with self.assertRaises(sync_live.SyncError):
                     sync_live.recover_pending(db, downloads, journal_path, data, 'tab', date(2026, 12, 19))
                 browser.assert_not_called()
+
+    def test_identical_queued_downloads_are_imported_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            db = root / 'archive.sqlite'
+            journal_path = root / 'pending.json'
+            downloads = root / 'downloads'
+            downloads.mkdir()
+            row = message(1, '2026-12-01')
+            raw = b'%PDF-' + b'a' * 63314
+            for name in ('2026-12-01_Body.pdf', '2026-12-01_Body (1).pdf'):
+                (downloads / name).write_bytes(raw)
+            preview = [{'title': 'Body', 'details': '(PDF,61.83 KB)'}]
+            journal = {'row': row, 'preview': preview, 'before': []}
+            sync_live.atomic_json(journal_path, journal)
+            with patch.object(sync_live.mail, 'extract', return_value=('Text', 1)):
+                self.assertEqual(sync_live.archive_pending(db, downloads, journal_path, journal, timeout=0), 1)
+            self.assertEqual([], list(downloads.iterdir()))
+            with closing(sync_mail.connect(db)) as reader:
+                self.assertEqual(reader.execute('SELECT count(*) FROM message_documents').fetchone()[0], 1)

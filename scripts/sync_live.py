@@ -2,6 +2,7 @@
 from contextlib import contextmanager, closing
 from datetime import date, datetime, timedelta
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -168,16 +169,20 @@ def wait_download(directory, journal, timeout=50):
         if not candidates and len(new_files) == 1 and isinstance(journal['preview'][0], str) and corroborate_single_pdf(new_files[0], journal['row'], journal['preview']):
             candidates.append((new_files[0], [new_files[0].name]))
         if len(candidates) > 1:
-            raise SyncError('ambiguous_download_preserved')
+            hashes = {hashlib.sha256(path.read_bytes()).digest() for path, _ in candidates}
+            if len(hashes) != 1:
+                raise SyncError('ambiguous_download_preserved')
         if candidates:
-            return candidates[0]
+            candidates.sort(key=lambda pair: pair[0].name)
+            path, files = candidates[0]
+            return path, files, [copy for copy, _ in candidates[1:]]
         if time.monotonic() >= end:
             raise SyncError('download_missing_or_association_unverified')
         time.sleep(1)
 
 
 def archive_pending(db, directory, journal_path, journal, timeout=50):
-    path, files = wait_download(directory, journal, timeout)
+    path, files, copies = wait_download(directory, journal, timeout)
     row = dict(journal['row'], files=files)
     raw = path.read_bytes()
     with closing(mail.connect(db)) as connection, connection:
@@ -188,9 +193,11 @@ def archive_pending(db, directory, journal_path, journal, timeout=50):
     with closing(sqlite3.connect(f'{db.resolve().as_uri()}?mode=ro', uri=True)) as reader:
         if mail.inspect_message(reader, row['section'], row['id']) == 'export':
             raise SyncError('sqlite_readback_failed')
-    if path.is_symlink() or path.read_bytes() != raw:
-        raise SyncError('download_changed_after_import')
-    path.unlink()
+    for transit in [path, *copies]:
+        if transit.is_symlink() or transit.read_bytes() != raw:
+            raise SyncError('download_changed_after_import')
+    for transit in [path, *copies]:
+        transit.unlink()
     journal_path.unlink()
     return len(files)
 

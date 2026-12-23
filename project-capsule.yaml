@@ -5,13 +5,13 @@ scope:
   boundaries: [Usare fixture per i test e lasciare la Inbox autenticata alla procedura operativa.]
 repository:
   canonical_workdir: /home/daniele/projects/eboks-scraper-repo
-  branch_policy: Eseguire i controlli Fedora in un worktree isolato e pubblicare con Git nativo.
+  branch_policy: Usare un worktree isolato e il writer Git. Verificare le fixture pubbliche con GitHub Actions su runner standard.
 architecture:
   summary: Inventario delle due inbox, ripresa per ID verificati in SQLite, import degli originali e OCR locale. Chrome ospita keepalive e diagnostica.
   entrypoints: [scripts/sync_mail.py, scripts/import_archive.py, scripts/verify_runtime.py, extension/inbox-keepalive, extension/ui-probe]
   important_paths: [.megavault/commands-v1.json, scripts/sync_live.py, scripts/scan_mailbox.js, scripts/manage_export.py, scripts/check_coverage.py, tests, docs]
 dependencies:
-  - {name: Python 3 con SQLite/FTS5 e Node.js, purpose: Archivio e fixture eseguite su Fedora.}
+  - {name: Python 3 con SQLite/FTS5 e Node.js, purpose: Fixture su runner standard e archivio privato su Fedora.}
   - {name: Poppler e Tesseract con dan ed eng, purpose: Estrazione del testo e riconoscimento delle pagine acquisite.}
   - {name: Chrome e OpenCode Browse, purpose: Inventario dalla scheda e-Boks autenticata concessa dall’utente.}
 data:
@@ -38,14 +38,14 @@ safety:
   risky_operations: [Accesso alla Inbox privata e scritture nell'archivio.]
   recovery: [Conservare i dati e consultare il runbook prima di cambiare il runtime.]
 acceptance:
-  - La suite Fedora verifica ripresa senza duplicati, recupero di originali, import e protezioni delle estensioni su fixture.
+  - Il job fixtures verifica ripresa senza duplicati, recupero di originali, import e protezioni delle estensioni su dati sintetici.
   - Il confronto con la scheda autenticata e la rilettura di SQLite attestano l’acquisizione operativa.
 references:
   megavault: /home/daniele/MegaVault/megavault.sqlite
   c2: /home/daniele/projects/codex-roadmap/roadmap.sqlite
 freshness:
   reviewed_commit: 4f3207ca74fdd9d27421bf1dd2de73e14f5d4f9c
-  watch_paths: [scripts, extension, tests, docs, .megavault/commands-v1.json, AGENTS.md, README.md, BACKLOG.md]
+  watch_paths: [scripts, extension, tests, docs, .github/workflows, .megavault/commands-v1.json, AGENTS.md, README.md, BACKLOG.md]
 artifacts:
   repository_guide: README.md
   agents: AGENTS.md
@@ -56,4 +56,4 @@ artifacts:
 validation_hooks:
   - {id: local-fixtures, argv: *full, cwd: ., safe: true}
 change_verification:
-  - {paths: ['scripts/**', 'extension/**', 'tests/**', 'docs/**', 'AGENTS.md', 'README.md', 'BACKLOG.md', 'project-capsule.yaml', '.megavault/commands-v1.json'], commands: [test_full]}
+  - {paths: ['scripts/**', 'extension/**', 'tests/**', 'docs/**', '.github/workflows/**', 'AGENTS.md', 'README.md', 'BACKLOG.md', 'project-capsule.yaml', '.megavault/commands-v1.json'], commands: [test_full]}

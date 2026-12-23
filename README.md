@@ -32,11 +32,8 @@ La decisione di esportare dipende dall'ID stabile e dagli originali verificati i
 
 ## Controlli locali su Fedora
 
-La [capsula del progetto](project-capsule.yaml) dichiara gli entrypoint, gli artefatti e le verifiche FAST e FULL. Dal worktree di lavoro:
+Il workflow [Offline fixtures](.github/workflows/ci.yml) esegue `sh scripts/test-local.sh` al push su `main` o su richiesta. Verificare lo SHA e l'esito del job `fixtures`. I test usano dati sintetici e non richiedono un profilo Chrome o un archivio personale.
 
-```sh
-mv-workflow plan --base origin/main
-mv-workflow check --mapped --base origin/main
-```
+La [capsula del progetto](project-capsule.yaml) dichiara gli entrypoint, gli artefatti e le verifiche FAST e FULL. Dal worktree di lavoro pianificare i controlli con `mv-workflow plan --base origin/main`. Per i controlli non eseguibili sul runner standard usare Fedora.
 
-Il controllo completo si può selezionare con `mv-workflow check --select test_full`. La ricevuta include SHA, argv ed exit code. Il comando diretto equivalente è `sh scripts/test-local.sh`. Per l’inventario dell’installazione locale usare `python3 -B scripts/verify_runtime.py`.
+Se il workflow non è disponibile, usare `mv-workflow check --mapped --base origin/main` e conservare la ricevuta con SHA, argv ed exit code. Per l’inventario dell’installazione locale usare `python3 -B scripts/verify_runtime.py`.

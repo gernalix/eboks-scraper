@@ -65,7 +65,7 @@ ORDER BY m.received_date DESC, m.section, m.message_id;
 
 1. **Prepara.** Apri `AGENTS.md` e `project-capsule.yaml` nella radice; verifica con `git status --short --branch` e `git rev-parse HEAD` quale sorgente stai leggendo.
 2. **Esegui.** Prima della sincronizzazione usa la scheda e-Boks già autenticata e conta gli ID stabili visibili. Su una copia confronta i corrispondenti record e allegati SQLite. Riprendi dagli ID mancanti e verifica che due esecuzioni sulla stessa fixture producano gli stessi record e gli stessi originali. Controlla copertura della posta e keepalive separatamente.
-3. **Valida.** Per una modifica esegui `mv-workflow plan --base origin/<ramo-canonico>` e `mv-workflow check --mapped --base origin/<ramo-canonico>` da quel worktree. Sostituisci `<ramo-canonico>` con il ramo indicato dal progetto. Se il piano segnala un percorso senza verifica, esegui il controllo pertinente definito nella capsula e registra il motivo della scelta. Per una regressione generale usa `mv-workflow check --select test_full`.
+3. **Valida.** Esegui `mv-workflow plan --base origin/main` nel worktree. Per le fixture verifica lo SHA e il job `fixtures` in [Offline fixtures](../.github/workflows/ci.yml). Se manca una prova avvia il workflow sul ref corretto. Per i controlli che richiedono Fedora usa `mv-workflow check --mapped --base origin/main` e registra il motivo. Mantieni separati i controlli sull’installazione reale.
 4. **Registra.** Registra SHA, comando, exit code e prova osservata. Usa `PASS_LOCAL` per i controlli riusciti su Fedora. Riporta a parte il riscontro operativo eventualmente richiesto e il punto esatto da cui riprendere in caso di blocco.
 
 Riferimenti locali: [`README.md`](../README.md), [`docs/ARCHITECTURE.md`](ARCHITECTURE.md).

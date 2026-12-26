@@ -78,6 +78,7 @@ const vm = require("node:vm");
     getComputedStyle() {return {display: "block", visibility: "visible"};},
     chrome: {
       runtime: {
+        onMessage: {addListener() {}},
         onInstalled: {addListener(fn) {listeners.installed = fn;}},
         onStartup: {addListener(fn) {listeners.startup = fn;}},
       },
@@ -88,6 +89,8 @@ const vm = require("node:vm");
       },
       action: {onClicked: {addListener(fn) {listeners.action = fn;}}},
       tabs: {
+        onRemoved: {addListener() {}},
+        onUpdated: {addListener() {}},
         async query() {
           return [...pageUrls].map(([id, url]) => ({id, url}));
         },

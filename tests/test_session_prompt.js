@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const extension = `${__dirname}/../extension/inbox-keepalive`;
 const script = readFileSync(`${extension}/session-prompt.js`, "utf8");
 const manifest = JSON.parse(readFileSync(`${extension}/manifest.json`, "utf8"));
-assert.deepEqual(manifest.content_scripts, [{
+assert.deepEqual(manifest.content_scripts.filter(entry => entry.js.includes("session-prompt.js")), [{
   matches: ["https://digitalpost.e-boks.dk/mailbox*"],
   js: ["session-prompt.js"],
 }]);

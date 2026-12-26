@@ -23,7 +23,7 @@ Il comando parte dalla data dell’ultima lettera archiviata, include gli ID nuo
 
 La decisione di esportare dipende dall'ID stabile e dagli originali verificati in SQLite. L'import può eliminare il download di transito dopo la verifica. Il [workflow operativo](docs/WORKFLOW.md) descrive la selezione, i formati originali, il fallback OCR e l'aggiornamento degli appuntamenti.
 
-- `extension/inbox-keepalive/`: keepalive Chrome con guardia per selezioni e dialoghi e conferma dell’avviso ufficiale di sessione in scadenza in Digital Post.
+- `extension/inbox-keepalive/` mantiene la sessione e-Boks e riconosce le letture consecutive su MinSP. Per attivazione, scadenze e verifica consulta [Estensioni Chrome](docs/ARCHITECTURE.md#estensioni-chrome).
 - `extension/ui-probe/`: diagnosi della UI su richiesta.
 - `scripts/sync_mail.py`: inventario, piano di ripresa, import e associazione dei file alle lettere.
 - `scripts/import_archive.py`: importazione degli originali e testo tramite Poppler o Tesseract.

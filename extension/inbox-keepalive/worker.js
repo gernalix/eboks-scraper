@@ -1,5 +1,4 @@
-// Keepalive only on supported e-Boks pages in an existing session.
-// No persistent page scripts, cookies, private APIs, or MitID interaction.
+// The e-Boks timer and MinSP activity tracker have separate scopes.
 const ALARM = "eboks-inbox-keepalive";
 const URL_PATTERNS = [
   "https://e-boks.dk/*",
@@ -134,5 +133,61 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) void runKeepalive();
 });
 chrome.action.onClicked.addListener(() => { void runKeepalive(); });
+
+// Keep only short-lived counters. A new document must inherit the previous
+// document's cooldown even when Chrome has suspended the MV3 worker.
+const MINSP_ORIGIN = "https://minsundhedsplatform.dk";
+const MINSP_WINDOW = 90_000;
+const MINSP_PERIOD = 180_000;
+const minspKey = (id) => "minsp:" + id;
+
+async function minspActivity(tabId, kind) {
+  const key = minspKey(tabId);
+  const session = chrome.storage.session;
+  const now = Date.now();
+  const prior = (await session.get(key))[key];
+  if (kind === "stop") {
+    // Disarm on a refused read. Resume only after this tab leaves the portal.
+    await session.set({[key]: {stopped: true}});
+    return false;
+  }
+  if (prior?.stopped) return false;
+  const recent = prior && now >= prior.at && now - prior.at < MINSP_WINDOW;
+  if (kind === "warning") return !!recent && prior.count >= 3;
+  const count = recent ? Math.min(prior.count + 1, 3) : 1;
+  const previous = prior?.lastRead;
+  const due = count === 3 && (previous == null || now - previous >= MINSP_PERIOD);
+  await session.set({[key]: {at: now, count, lastRead: due ? now : previous}});
+  return due;
+}
+
+// Serialize updates across documents, including a navigation during a read.
+let minspQueue = Promise.resolve();
+function queueMinsp(task) {
+  minspQueue = minspQueue.then(task).catch(() => {});
+}
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  const id = sender.tab?.id;
+  if (id == null || sender.frameId !== 0 || sender.origin !== MINSP_ORIGIN ||
+      !["read", "warning", "stop"].includes(message?.minsp)) return;
+  queueMinsp(async () => {
+    try {
+      reply(await minspActivity(id, message.minsp));
+    } catch {
+      reply(false);
+    }
+  });
+  return true;
+});
+
+chrome.tabs.onRemoved.addListener((id) => {
+  queueMinsp(() => chrome.storage.session.remove(minspKey(id)));
+});
+chrome.tabs.onUpdated.addListener((id, change) => {
+  if (change.url && change.url.startsWith(MINSP_ORIGIN + "/MyChartPPR1/Authentication/")) {
+    queueMinsp(() => chrome.storage.session.remove(minspKey(id)));
+  }
+});
 // Also repair missing alarms when a previously-installed service worker wakes up.
 void ensureAlarm();

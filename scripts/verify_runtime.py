@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 
 COMPONENTS = {
+    "keepalive_minsp": ("extension/inbox-keepalive/minsp.js", "projects/eboks-scraper-repo/extension/inbox-keepalive/minsp.js"),
     "ui_probe_manifest": ("extension/ui-probe/manifest.json", "Documents/ChatGPT/Chrome/.eboks-ondemand-probe/manifest.json"),
     "ui_probe_worker": ("extension/ui-probe/worker.js", "Documents/ChatGPT/Chrome/.eboks-ondemand-probe/worker.js"),
     "ui_probe_native_host": ("extension/ui-probe/native_host.py", "Documents/ChatGPT/Chrome/.eboks-ondemand-probe/native_host.py"),

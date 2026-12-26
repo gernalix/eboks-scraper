@@ -31,6 +31,42 @@ Altri percorsi storici, **non canonici**: `~/projects/eboks-scraper/` (vecchia c
 
 **Inbox Keepalive**: unico responsabile del mantenimento sessione. `chrome.alarms` fa clic **ogni minuto** sul link «La mia panoramica» quando quella pagina è già aperta in `www.e-boks.dk/privat/`. Sulle altre origini e-Boks supportate il timer agisce nelle schede già aperte sulla Posta in arrivo. Salta selezioni attive, dialoghi visibili ed editing. Nella casella Digital Post, `session-prompt.js` osserva la comparsa dell’avviso ufficiale di sessione in scadenza e conferma con «OK». Non richiede Native Messaging, non esegue login MitID e non è una garanzia anti-logout (il server può scadere la sessione indipendentemente). **Test Node PASS_LOCAL; installazione in Chrome e clic automatico verificati il 14 novembre 2026**. Per ripristinare un’installazione mancante, caricare la directory unpacked canonica da `chrome://extensions`, senza riavviare il browser né alterare il profilo direttamente; poi verificare un clic del timer. Il tool browser può rifiutare le pagine interne Chrome: in quel caso il caricamento richiede l’utente, senza aggirare il limite con input desktop sintetico. Il keepalive non scarica o legge comunicazioni.
 
+### MinSP durante un’esportazione
+
+Dalla versione 1.2.0, ricarica **e-Boks Inbox Keepalive + MinSP** con il
+comando **Ricarica** in `chrome://extensions`. Autorizza il sito MinSP se
+Chrome lo chiede. Apri una nuova scheda di lavoro o ricarica quella già
+aperta fra due letture. Chrome inietta `minsp.js` nel documento principale.
+Il pulsante dell’estensione continua a comandare il timer e-Boks.
+
+- Il segnale di lavoro è una sequenza di tre aperture di risultati, visite,
+  misurazioni o invii specialistici, oppure letture completate tra quelle
+  elencate in `minsp.js`. Tra due segnali nella stessa scheda devono passare
+  meno di 90 secondi. Anche la navigazione manuale rapida può soddisfare
+  questa condizione. Lasciare la scheda inattiva per 90 secondi disarma
+  la conferma degli avvisi. Chiudere la scheda elimina i contatori.
+- Durante la sequenza, al massimo una volta ogni tre minuti per scheda,
+  lo script richiede in background la home ordinaria sullo stesso sito.
+  Scarta il corpo della risposta e omette il referrer. Salta il controllo
+  se si sta scrivendo o se un dialogo è aperto. Per rimanere connessi
+  riconosce solo un avviso di scadenza con un unico pulsante esplicito
+  in danese o inglese. Non conferma pulsanti generici come OK.
+- Il worker conserva in `chrome.storage.session` solo orari, conteggi e
+  lo stato di arresto per scheda. Nessun URL, dato clinico o identificativo
+  del paziente viene inviato al worker da MinSP. Il timer e-Boks mantiene
+  la propria lista di domini.
+- In caso di errore o reindirizzamento della richiesta di mantenimento,
+  oppure di un errore HTTP nelle letture osservate, il supporto si ferma.
+  Ripartire da una nuova scheda con sessione valida. Se il portale richiede
+  MitID, l’accesso resta manuale. Un limite assoluto imposto dal server
+  può interrompere anche un’esportazione attiva.
+
+Per una verifica offline esegui `node tests/test_minsp.js`. Per il riscontro
+reale usa soltanto una lettura autorizzata. Verifica che il lavoro prosegua
+oltre il consueto intervallo di inattività e che alla fine la sessione possa
+scadere. Conserva solo l’esito e i tempi aggregati. Evita esportazioni HAR
+e screenshot delle pagine sanitarie.
+
 ## Archivio SQLite e browser
 
 `messages` usa `(section, message_id)` come chiave, con metadati di ricezione e riassunto. `message_documents` assegna un ordine agli originali, cominciando dal corpo. `documents` conserva provenienza e testo. `document_payloads` conserva i byte dei file, condivisi se l'hash coincide. Il nome di uno ZIP è una traccia di provenienza per i membri. L'import elimina il contenitore di transito su richiesta dopo il readback di tutti i membri.
